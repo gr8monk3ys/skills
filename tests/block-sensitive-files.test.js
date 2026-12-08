@@ -142,3 +142,49 @@ test("other credential files are not readable", () => {
     assert.strictEqual(run("Read", f), "deny", f);
   }
 });
+
+const { decideGrep } = require("../hooks/block-sensitive-files.js");
+const grepDecision = (glob) => (decideGrep({ glob, path: "/r" }) ? "deny" : "allow");
+
+// Every file Read denies: Grep globs that name it must be denied too.
+const READ_DENIED = [
+  "/r/.env", "/r/.env.production", "/r/.env.development.local", "/r/production.env",
+  "/r/apps/web/.env.local", "/r/config/staging.env", "/r/certs/my-prod.pem", "/r/server.key",
+  "/r/serviceAccountProd.json", "/r/service-account.json", "/r/secrets.prod.yaml",
+  "/r/config/credentials.yml", "/r/client_secret_1234.json", "/r/app-firebase-adminsdk-x1.json",
+  "/r/token.json", "/r/.envrc", "/home/u/.netrc", "/home/u/.git-credentials",
+  "/home/u/.ssh/id_rsa", "/home/u/.ssh/deploy_key", "/home/u/.ssh/old/id_work", "/home/u/.aws/credentials",
+];
+
+test("every glob made from a Read-denied file is denied", () => {
+  for (const f of READ_DENIED) {
+    assert.strictEqual(run("Read", f), "deny", `Read ${f}`);
+    const segs = f.split("/");
+    const base = segs.pop();
+    const dir = segs.pop();
+    const ext = base.includes(".") ? base.split(".").pop() : "";
+    // Under .ssh or .aws only the directory names a secret, so the globs keep it.
+    const hidden = f.match(/\/(\.ssh|\.aws)\/.*$/);
+    const globs = hidden
+      ? [hidden[0].slice(1), `**/${hidden[0].slice(1)}`, `**/${hidden[1]}/**`]
+      : [base, `${dir}/${base}`, `**/${dir}/${base}`];
+    if (["env", "pem", "key", "p12", "pfx"].includes(ext)) globs.push(`${dir}/*.${ext}`, `*.${ext}`);
+    for (const g of globs) assert.strictEqual(grepDecision(g), "deny", `glob ${g} (from ${f})`);
+  }
+});
+
+test("globs with directories, near names and escapes are denied", () => {
+  for (const g of [".env.prod*", "config/.env", "config/*.env", "certs/*.pem", "\\.env", "apps/*/.env*"]) {
+    assert.strictEqual(grepDecision(g), "deny", g);
+  }
+});
+
+test("a glob the hook cannot parse is denied, not crashed on", () => {
+  assert.strictEqual(run("Grep", "/r", { glob: "[z-a]" }), "deny");
+});
+
+test("broad globs stay allowed on purpose", () => {
+  for (const g of ["config/**", "**/*", "src/**/*.ts", "*.json", "*.yaml", "**/.ssh/*.pub"]) {
+    assert.strictEqual(grepDecision(g), "allow", g);
+  }
+});

@@ -97,13 +97,14 @@ const READ_PATTERNS = [
 // Committed stand-ins that hold no values
 const EXAMPLE = /\.(example|template|sample)$/i;
 
-// Stand-ins for a glob's "*": plain names plus the extensions secrets carry
 // Secret files a Grep glob must not reach. A glob is turned into a matcher
 // and tried against these, so "*env*", ".e*" or "**/.ssh/*" are caught.
 const SECRET_FILES = [
   ".env", "prod.env", ".env.local", ".envrc", ".netrc", ".git-credentials",
   "id_rsa", "id_ed25519", "id_ecdsa", "server.pem", "server.key", "cert.p12", "cert.pfx",
-  "secrets.json", "secrets.yaml", "credentials.json", "token.json",
+  ".env.production", ".env.development.local", "production.env", "my-prod.pem",
+  "secrets.json", "secrets.yaml", "secrets.prod.yaml", "credentials.json", "token.json",
+  "serviceAccountProd.json",
   "serviceAccountX.json", "service-account.json", "client_secret_x.json",
   "firebase-adminsdk-x.json", "google-credentials.json",
   "home/.aws/credentials", "home/.ssh/id_rsa", "home/.ssh/deploy", "home/.ssh/keys/deploy",
@@ -171,29 +172,59 @@ function globReachesSecret(glob) {
   return SECRET_FILES.find((f) => re.test(g.includes("/") ? f : f.split("/").pop())) || null;
 }
 
+// A glob is judged three ways, on itself and on its last segment alone, so a
+// directory prefix such as "config/" or "certs/" cannot hide a secret name:
+// its text against READ_PATTERNS (".env.prod*", "my-prod.pem"), and its matcher
+// against SECRET_FILES ("*env*", ".e*"). Broad globs (every file, every .json,
+// "config/**") stay allowed on purpose; permissions.deny is the other layer.
+function globVerdict(g) {
+  const segs = g.split("/");
+  const candidates = segs.length > 1 ? [g, segs[segs.length - 1]] : [g];
+  for (const c of candidates) {
+    const text = c.replace(/\\(.)/g, "$1");
+    if (EXAMPLE.test(text)) continue;
+    if (!isBroad(text)) {
+      const byText = READ_PATTERNS.find((p) => p.test(text));
+      if (byText) return text;
+    }
+    const hit = globReachesSecret(text);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 function decideGrep(input) {
   const globs = input.glob ? splitGlobs(input.glob).flatMap(expandBraces) : [];
   for (const g of globs) {
-    const hit = globReachesSecret(g);
-    if (hit) return decide("Grep", hit, `'${g}' (it reaches '${hit}')`);
+    let hit;
+    try {
+      hit = globVerdict(g);
+    } catch {
+      return deny(`Searching with the glob '${g}' is blocked: the hook cannot parse it, so it cannot tell whether it reaches secrets.`);
+    }
+    if (hit) return deny(`Searching with the glob '${g}' is blocked: it reaches '${hit}', which may hold secrets.`);
   }
   return decide("Grep", input.path || "");
 }
 
-function decide(toolName, filePath, what) {
+function deny(reason) {
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: `${reason} Ask the user for the value you need, or edit the matching .example file.`,
+    },
+  };
+}
+
+function decide(toolName, filePath) {
   if (!filePath || EXAMPLE.test(filePath)) return null;
   const reading = toolName === "Read" || toolName === "Grep";
   const patterns = reading ? READ_PATTERNS : SENSITIVE_PATTERNS;
   const hit = patterns.find((p) => p.test(filePath));
   if (!hit) return null;
   const verb = reading ? "Reading" : "Changing";
-  return {
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "deny",
-      permissionDecisionReason: `${what ? `Searching with the glob ${what}` : `${verb} '${filePath}'`} is blocked: it matches the sensitive file pattern ${hit} and may hold secrets. Ask the user for the value you need, or edit the matching .example file.`,
-    },
-  };
+  return deny(`${verb} '${filePath}' is blocked: it matches the sensitive file pattern ${hit} and may hold secrets.`);
 }
 
 async function main() {
