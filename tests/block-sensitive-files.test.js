@@ -146,6 +146,9 @@ test("other credential files are not readable", () => {
 const { decideGrep } = require("../hooks/block-sensitive-files.js");
 const grepDecision = (glob) => (decideGrep({ glob, path: "/r" }) ? "deny" : "allow");
 
+// The only extensions whose "*.<ext>" glob is allowed although a secret file has it.
+const BROAD_EXTS = ["json", "yml", "yaml"];
+
 // Every file Read denies: Grep globs that name it must be denied too.
 const READ_DENIED = [
   "/r/.env", "/r/.env.production", "/r/.env.development.local", "/r/production.env",
@@ -168,7 +171,8 @@ test("every glob made from a Read-denied file is denied", () => {
     const globs = hidden
       ? [hidden[0].slice(1), `**/${hidden[0].slice(1)}`, `**/${hidden[1]}/**`]
       : [base, `${dir}/${base}`, `**/${dir}/${base}`];
-    if (["env", "pem", "key", "p12", "pfx"].includes(ext)) globs.push(`${dir}/*.${ext}`, `*.${ext}`);
+    // Every extension but the intended broad ones (every .json or .yaml file) is aimed.
+    if (ext && !BROAD_EXTS.includes(ext)) globs.push(`${dir}/*.${ext}`, `*.${ext}`, `**/*.${ext}`);
     for (const g of globs) assert.strictEqual(grepDecision(g), "deny", `glob ${g} (from ${f})`);
   }
 });
@@ -186,5 +190,35 @@ test("a glob the hook cannot parse is denied, not crashed on", () => {
 test("broad globs stay allowed on purpose", () => {
   for (const g of ["config/**", "**/*", "src/**/*.ts", "*.json", "*.yaml", "**/.ssh/*.pub"]) {
     assert.strictEqual(grepDecision(g), "allow", g);
+  }
+});
+
+test("globs aimed at env and credential dotfiles by extension are denied", () => {
+  const globs = [
+    "*.local", "*.production", "*.development", "*.staging", "**/*.local",
+    "apps/web/*.local", "*.{local,production}", "*.netrc", "*.envrc",
+  ];
+  for (const g of globs) assert.strictEqual(grepDecision(g), "deny", g);
+});
+
+test("Windows paths are judged like POSIX paths", () => {
+  const denied = [
+    "C:\\repo\\.env.local", "C:\\repo\\apps\\web\\.env.production",
+    "C:\\Users\\u\\.ssh\\id_rsa", "C:\\Users\\u\\.ssh\\deploy_key",
+    "C:\\Users\\u\\.aws\\credentials", "C:\\repo\\secrets.json",
+    "C:\\repo\\token.json", "C:\\Users\\u\\.netrc",
+  ];
+  for (const f of denied) {
+    assert.strictEqual(run("Read", f), "deny", `Read ${f}`);
+    assert.strictEqual(run("Grep", f), "deny", `Grep ${f}`);
+  }
+  for (const f of ["C:\\repo\\.env.example", "C:\\repo\\src\\env.ts", "C:\\Users\\u\\.ssh\\id_rsa.pub"]) {
+    assert.strictEqual(run("Read", f), "allow", f);
+  }
+});
+
+test("the .aws directory is blocked as a Grep path, like .ssh", () => {
+  for (const p of ["/home/u/.aws", "/home/u/.aws/", "C:\\Users\\u\\.aws"]) {
+    assert.strictEqual(run("Grep", p), "deny", p);
   }
 });

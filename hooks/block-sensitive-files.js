@@ -5,9 +5,10 @@
  * Read and Grep: block only files that hold secret values (READ_PATTERNS), so
  * source such as secrets.sh or credentials.ts stays readable. A Grep is judged
  * by its `path` and its `glob`: searching a source tree is allowed, but a path
- * or glob that reaches .env, keys or the .ssh directory is not. Each glob part
- * (split on commas and spaces, braces expanded) becomes a matcher tried against
- * SECRET_FILES; broad globs (every file, or every .json) stay allowed.
+ * or glob that reaches .env, keys or the .ssh or .aws directory is not. Each glob
+ * part (split on commas and spaces, braces expanded) becomes a matcher tried
+ * against SECRET_FILES; broad globs (every file, every .json or .yaml) stay allowed.
+ * Windows paths are matched with their backslashes turned into slashes.
  * Bash is not covered here: `cat .env` is left to permissions.deny and review.
  * Examples and templates (.env.example, .env.template, .env.sample) are always allowed.
  *
@@ -80,8 +81,8 @@ const READ_PATTERNS = [
   /(^|\/)id_(rsa|ed25519|ecdsa)$/i,
   // Anything under .ssh/, at any depth, but the files that hold no private key
   /(^|\/)\.ssh\/(?:[^/]+\/)*(?![^/]*\.pub$|known_hosts(\.old)?$|config$|authorized_keys2?$)[^/]+$/i,
-  // The .ssh directory itself, as a Grep path
-  /(^|\/)\.ssh\/?$/i,
+  // The .ssh and .aws directories themselves, as a Grep path
+  /(^|\/)\.(ssh|aws)\/?$/i,
   /\.aws\/credentials$/i,
   // Data files named for secrets (secrets.sh or credentials.ts stay readable)
   /(^|\/)(secrets?|credentials?)(\.[^/]*)?\.(json|ya?ml|toml|ini)$/i,
@@ -100,7 +101,7 @@ const EXAMPLE = /\.(example|template|sample)$/i;
 // Secret files a Grep glob must not reach. A glob is turned into a matcher
 // and tried against these, so "*env*", ".e*" or "**/.ssh/*" are caught.
 const SECRET_FILES = [
-  ".env", "prod.env", ".env.local", ".envrc", ".netrc", ".git-credentials",
+  ".env", "prod.env", ".env.local", ".env.development", ".env.staging", ".envrc", ".netrc", ".git-credentials",
   "id_rsa", "id_ed25519", "id_ecdsa", "server.pem", "server.key", "cert.p12", "cert.pfx",
   ".env.production", ".env.development.local", "production.env", "my-prod.pem",
   "secrets.json", "secrets.yaml", "secrets.prod.yaml", "credentials.json", "token.json",
@@ -109,7 +110,10 @@ const SECRET_FILES = [
   "firebase-adminsdk-x.json", "google-credentials.json",
   "home/.aws/credentials", "home/.ssh/id_rsa", "home/.ssh/deploy", "home/.ssh/keys/deploy",
 ];
-const SECRET_EXTS = new Set(["env", "pem", "key", "p12", "pfx"]);
+// "*.<ext>" globs allowed although a secret data file has the extension: every
+// .json or .yaml file is a broad search, not one aimed at secrets.json. Every
+// other "*.<ext>" is tried against SECRET_FILES, so "*.local" or "*.netrc" is caught.
+const BROAD_EXTS = new Set(["json", "yml", "yaml"]);
 
 // Split on whitespace, and on commas outside braces: ".env,*.ts" is two globs.
 function splitGlobs(glob) {
@@ -154,15 +158,15 @@ function globToRegex(glob) {
   return re;
 }
 
-// "*", "**/*", "*.json", "src/**/*.ts": too broad to be aimed at a secret, unless
-// the extension is itself a secret one or the directory part names .ssh or .aws.
+// "*", "**/*", "*.json", "config/**": too broad to be aimed at a secret, unless
+// the directory part names .ssh or .aws.
 function isBroad(glob) {
   const segs = glob.split("/");
   const base = segs.pop();
   if (segs.some((d) => /^\.(ssh|aws)$/i.test(d))) return false;
   if (base === "*" || base === "**") return true;
   const m = base.match(/^\*\.([A-Za-z0-9]+)$/);
-  return Boolean(m) && !SECRET_EXTS.has(m[1].toLowerCase());
+  return Boolean(m) && BROAD_EXTS.has(m[1].toLowerCase());
 }
 
 function globReachesSecret(glob) {
@@ -218,10 +222,12 @@ function deny(reason) {
 }
 
 function decide(toolName, filePath) {
-  if (!filePath || EXAMPLE.test(filePath)) return null;
+  // Windows paths ("C:\\repo\\.env") are matched like POSIX ones.
+  const p = filePath.replace(/\\/g, "/");
+  if (!p || EXAMPLE.test(p)) return null;
   const reading = toolName === "Read" || toolName === "Grep";
   const patterns = reading ? READ_PATTERNS : SENSITIVE_PATTERNS;
-  const hit = patterns.find((p) => p.test(filePath));
+  const hit = patterns.find((re) => re.test(p));
   if (!hit) return null;
   const verb = reading ? "Reading" : "Changing";
   return deny(`${verb} '${filePath}' is blocked: it matches the sensitive file pattern ${hit} and may hold secrets.`);
