@@ -5,7 +5,10 @@
  * Read and Grep: block only files that hold secret values (READ_PATTERNS), so
  * source such as secrets.sh or credentials.ts stays readable. A Grep is judged
  * by its `path` and its `glob`: searching a source tree is allowed, but a path
- * or glob that reaches .env, keys or the .ssh directory is not.
+ * or glob that reaches .env, keys or the .ssh directory is not. Each glob part
+ * (split on commas and spaces, braces expanded) becomes a matcher tried against
+ * SECRET_FILES; broad globs (every file, or every .json) stay allowed.
+ * Bash is not covered here: `cat .env` is left to permissions.deny and review.
  * Examples and templates (.env.example, .env.template, .env.sample) are always allowed.
  *
  * Usage: Configure in hooks.json under PreToolUse
@@ -81,7 +84,9 @@ const READ_PATTERNS = [
   /(^|\/)\.ssh\/?$/i,
   /\.aws\/credentials$/i,
   // Data files named for secrets (secrets.sh or credentials.ts stay readable)
-  /(^|\/)(secrets?|credentials?)\.(json|ya?ml|toml|ini)$/i,
+  /(^|\/)(secrets?|credentials?)(\.[^/]*)?\.(json|ya?ml|toml|ini)$/i,
+  /(^|\/)\.(envrc|netrc|git-credentials)$/i,
+  /service[-_]?account[^/]*\.json$/i,
   /client_secret[^/]*\.json$/i,
   /firebase-adminsdk[^/]*\.json$/i,
   /serviceAccount[^/]*\.json$/i,
@@ -93,27 +98,89 @@ const READ_PATTERNS = [
 const EXAMPLE = /\.(example|template|sample)$/i;
 
 // Stand-ins for a glob's "*": plain names plus the extensions secrets carry
-const FILLS = ["", "x", "json", "yaml", "env", "pem", "key"];
+// Secret files a Grep glob must not reach. A glob is turned into a matcher
+// and tried against these, so "*env*", ".e*" or "**/.ssh/*" are caught.
+const SECRET_FILES = [
+  ".env", "prod.env", ".env.local", ".envrc", ".netrc", ".git-credentials",
+  "id_rsa", "id_ed25519", "id_ecdsa", "server.pem", "server.key", "cert.p12", "cert.pfx",
+  "secrets.json", "secrets.yaml", "credentials.json", "token.json",
+  "serviceAccountX.json", "service-account.json", "client_secret_x.json",
+  "firebase-adminsdk-x.json", "google-credentials.json",
+  "home/.aws/credentials", "home/.ssh/id_rsa", "home/.ssh/deploy", "home/.ssh/keys/deploy",
+];
+const SECRET_EXTS = new Set(["env", "pem", "key", "p12", "pfx"]);
 
-// What a Grep glob such as "*.{ts,env}" or "**/.env*" can match, as sample names
-function globSamples(glob) {
-  const m = glob.match(/^(.*)\{([^{}]*)\}(.*)$/);
-  const parts = m ? m[2].split(",").map((alt) => m[1] + alt + m[3]) : [glob];
-  return parts.flatMap((g) => {
-    const base = g.split("/").pop();
-    return FILLS.map((f) => base.replace(/\*+/g, f)).filter(Boolean);
-  });
+// Split on whitespace, and on commas outside braces: ".env,*.ts" is two globs.
+function splitGlobs(glob) {
+  const parts = [];
+  let depth = 0, cur = "";
+  for (const ch of glob) {
+    if (ch === "{") depth++;
+    if (ch === "}") depth = Math.max(0, depth - 1);
+    if ((ch === "," && depth === 0) || /\s/.test(ch)) {
+      if (cur) parts.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+
+// "*.{ts,env}" -> ["*.ts", "*.env"], nested braces included.
+function expandBraces(glob) {
+  const m = glob.match(/^(.*?)\{([^{}]*)\}(.*)$/);
+  if (!m) return [glob];
+  return m[2].split(",").flatMap((alt) => expandBraces(m[1] + alt + m[3]));
+}
+
+function globToRegex(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*" && glob[i + 1] === "*") {
+      const slash = glob[i + 2] === "/";
+      re += slash ? "(?:.*/)?" : ".*";
+      i += slash ? 2 : 1;
+    } else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else if (c === "[") {
+      const close = glob.indexOf("]", i + 1);
+      if (close < 0) { re += "\\["; continue; }
+      re += "[" + glob.slice(i + 1, close).replace(/^!/, "^") + "]";
+      i = close;
+    } else re += c.replace(/[.+^${}()|\\]/g, "\\$&");
+  }
+  return re;
+}
+
+// "*", "**/*", "*.json", "src/**/*.ts": too broad to be aimed at a secret, unless
+// the extension is itself a secret one or the directory part names .ssh or .aws.
+function isBroad(glob) {
+  const segs = glob.split("/");
+  const base = segs.pop();
+  if (segs.some((d) => /^\.(ssh|aws)$/i.test(d))) return false;
+  if (base === "*" || base === "**") return true;
+  const m = base.match(/^\*\.([A-Za-z0-9]+)$/);
+  return Boolean(m) && !SECRET_EXTS.has(m[1].toLowerCase());
+}
+
+function globReachesSecret(glob) {
+  const g = glob.replace(/^\.\//, "");
+  if (EXAMPLE.test(g) || isBroad(g)) return null;
+  const re = new RegExp(g.includes("/") ? "^(?:.*/)?" + globToRegex(g) + "$" : "^" + globToRegex(g) + "$", "i");
+  return SECRET_FILES.find((f) => re.test(g.includes("/") ? f : f.split("/").pop())) || null;
 }
 
 function decideGrep(input) {
-  for (const g of input.glob ? globSamples(input.glob) : []) {
-    const out = decide("Grep", g);
-    if (out) return out;
+  const globs = input.glob ? splitGlobs(input.glob).flatMap(expandBraces) : [];
+  for (const g of globs) {
+    const hit = globReachesSecret(g);
+    if (hit) return decide("Grep", hit, `'${g}' (it reaches '${hit}')`);
   }
   return decide("Grep", input.path || "");
 }
 
-function decide(toolName, filePath) {
+function decide(toolName, filePath, what) {
   if (!filePath || EXAMPLE.test(filePath)) return null;
   const reading = toolName === "Read" || toolName === "Grep";
   const patterns = reading ? READ_PATTERNS : SENSITIVE_PATTERNS;
@@ -124,7 +191,7 @@ function decide(toolName, filePath) {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: `${verb} '${filePath}' is blocked: it matches the sensitive file pattern ${hit} and may hold secrets. Ask the user for the value you need, or edit the matching .example file.`,
+      permissionDecisionReason: `${what ? `Searching with the glob ${what}` : `${verb} '${filePath}'`} is blocked: it matches the sensitive file pattern ${hit} and may hold secrets. Ask the user for the value you need, or edit the matching .example file.`,
     },
   };
 }

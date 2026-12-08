@@ -122,3 +122,23 @@ test("a grep whose glob or path reaches secrets is blocked", () => {
   assert.strictEqual(run("Grep", "/r", { glob: "*" }), "allow");
   assert.strictEqual(run("Grep", "/r", { glob: "*.env.example" }), "allow");
 });
+
+test("grep globs are judged as matchers, part by part", () => {
+  const deny = [
+    ".env,*.ts", "*.ts,.env", ".env *.ts", "*.ts .env",
+    "*env*", "serviceAccount*", "client_secret*", ".e*", ".en?", ".[e]nv",
+    "**/.ssh/*", ".ssh/**", "**/.ssh/**", "**/id_*",
+  ];
+  for (const glob of deny) assert.strictEqual(run("Grep", "/r", { glob }), "deny", glob);
+  const allow = [
+    "*", "**", "**/*", "*.ts", "*.json", "*.{ts,tsx}", "*.ts,*.tsx", "src/**/*.ts",
+    "**/.ssh/*.pub", "**/.ssh/known_hosts", "*.env.example", "environment.ts",
+  ];
+  for (const glob of allow) assert.strictEqual(run("Grep", "/r", { glob }), "allow", glob);
+});
+
+test("other credential files are not readable", () => {
+  for (const f of ["/r/.envrc", "/home/u/.netrc", "/home/u/.git-credentials", "/r/secrets.prod.yaml", "/r/service-account.json"]) {
+    assert.strictEqual(run("Read", f), "deny", f);
+  }
+});
