@@ -9,7 +9,7 @@
 
 const STANDARDS = `Working standards for this session:
 1. Plan first: for anything bigger than a quick fix, write a one-page plan before code (skill plan-first), get it reviewed, then build from it.
-2. Prove it: failing test first, ./scripts/verify green, and see the change run, with a screenshot for UI, before saying done (skill prove-it). Set up what is missing yourself; stop only for a credential, API key or device.
+2. Prove it: failing test first, ./scripts/verify green, see the change run (a screenshot for UI), a parity check for any rewrite, then read the result as an editor, before saying done (skill prove-it). Set up what is missing yourself; stop only for a credential, API key or device.
 3. Agent work is measured: every PR you open carries an Evidence section, and reverts and follow-up fixes count against it.
 4. Finish before starting: new features go to the flagship repos listed in orchestrator docs/flagships.md; elsewhere fix and finish unless the user asks for more.`;
 

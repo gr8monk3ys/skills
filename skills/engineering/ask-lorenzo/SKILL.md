@@ -23,7 +23,7 @@ You are the router for this plugin. The user tells you what they're trying to do
 - Lint and autofix → `/lint` · full verification loop → `/verify` · pre-completion quality gates → `/review` · exercise endpoints → `/api-test`
 - Turn a correction you keep repeating into a lint rule, test or CI check → skill `codify`
 - Plan a change before writing code, then build from the plan → skill `plan-first`
-- Check your own work before calling it done (failing test, verify, screenshot) → skill `prove-it`
+- Check your own work before calling it done (failing test, verify, screenshot, parity for rewrites, an editor's read) → skill `prove-it`
 
 **Deliver**
 

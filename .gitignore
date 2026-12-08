@@ -25,3 +25,4 @@ docs/superpowers/
 !.claude/handoffs/.gitkeep
 .claude/logs/*
 !.claude/logs/.gitkeep
+CLAUDE.local.md

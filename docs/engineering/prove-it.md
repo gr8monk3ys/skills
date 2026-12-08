@@ -4,8 +4,11 @@
 
 `prove-it` makes the agent check its own work: a failing test first, the
 repo's `scripts/verify` green, and the change seen running for real, with a
-desktop and a phone screenshot for anything on screen. It fixes until all of
-that passes and puts the evidence in the PR.
+desktop and a phone screenshot for anything on screen. A rewrite or migration
+also gets a parity check: the new path is run on recorded inputs and must give
+the old path's answers. Last, it rereads the result as an editor, looking for
+generic, half-built or unneeded work. It fixes until all of that passes and
+puts the evidence in the PR.
 
 ## When to reach for it
 
