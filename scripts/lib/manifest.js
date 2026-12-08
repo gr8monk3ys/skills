@@ -90,7 +90,7 @@ function scanMonitors(dir) {
   try {
     parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
   } catch (err) {
-    throw new Error(`Invalid monitors.json (${file}): ${err.message}`)
+    throw new Error(`Invalid monitors.json (${file}): ${err.message}`, { cause: err })
   }
   const list = Array.isArray(parsed) ? parsed : []
   const out = list
