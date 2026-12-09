@@ -3,29 +3,39 @@
  * Verify gate: a session can't finish green while `scripts/verify` fails.
  * Events: SessionStart (arg "start"), PreToolUse (arg "seen") and Stop.
  *
- * Opt-in per repo: only repos with `scripts/verify` at their git root are run.
+ * Opt-in per repo: only repos with `scripts/verify` at their git root count.
  *
- * Which repos: the hook input has no list of edited files, so the gate keeps
- * its own. "start" records the cwd's repo and its worktrees; "seen" records
- * the repo of every file Edit/Write/NotebookEdit targets and of every directory
- * a Bash command runs in, `cd`s to or passes to `git -C`. Each repo is
- * fingerprinted the first time it is met. At Stop, those repos plus every
- * worktree of the cwd's repo are candidates, and a candidate is verified when
- * its fingerprint differs from the first one (or, for a worktree first met at
- * Stop, when it is dirty or sits on a commit no worktree had at start).
- * Not seen: a repo reached only through a script or a variable, with a cwd
- * elsewhere, and a new edit to a file that was already untracked-and-ignored.
- * A sibling worktree changed by another session at the same time is seen as
- * changed here.
+ * Which repos changed: the hook input has no list of edited files, so the gate
+ * keeps its own. "start" records the project repo and its worktrees; "seen"
+ * records the repo of every file Edit/Write/NotebookEdit targets and of every
+ * directory a Bash command runs in, `cd`s to or passes to `git -C`. Each repo
+ * is fingerprinted the first time it is met, and has changed when its
+ * fingerprint differs at Stop (a worktree first met at Stop: when it is dirty
+ * or sits on a commit no worktree had at start).
+ * Not seen: a repo reached only through a script or a variable, and a sibling
+ * worktree changed by another session at the same time is seen as changed here.
+ *
+ * Which repos are run: `scripts/verify` is code, so only trusted roots run it:
+ * the project repo ($CLAUDE_PROJECT_DIR, else the hook's cwd), git worktrees of
+ * that repo, and repos at or under a directory listed in
+ * $CLAUDE_VERIFY_TRUSTED_ROOTS (absolute paths joined with the platform's path
+ * delimiter, ":" on Linux and macOS). Trust is decided at Stop from those
+ * three sources only, never from stored state. A changed repo outside them is
+ * not executed: it is reported as NOT VERIFIED, to Claude once and to the user
+ * and the marker every time.
  *
  * Failing: the stop is blocked with the tail of the output. `stop_hook_active`
  * marks a continuation, so tries are counted per turn. After MAX_BLOCKS blocks
  * in one turn the gate halts the session with `continue: false` and a
  * stopReason starting "VERIFY FAILED", which keeps a broken environment from
- * looping. Every failing stop writes <gate dir>/<session_id>/failed.json and a
- * passing one removes it, so a caller that has the session id can tell the two
- * apart whatever the CLI's exit code says. The gate dir is
- * $CLAUDE_VERIFY_GATE_DIR, default <tmpdir>/claude-verify-gate.
+ * looping.
+ *
+ * Marker: <state dir>/<session_id>/failed.json exists exactly when the last
+ * Stop was not a clean pass. It holds { session_id, at, gaveUp, repos: [{ root,
+ * log }], unverified: [root] }; verify output goes to the 0600 log file, not
+ * the marker. The state dir is $CLAUDE_VERIFY_GATE_DIR, else
+ * claude-verify-gate under $XDG_RUNTIME_DIR, $XDG_STATE_HOME or ~/.local/state.
+ * It must be a real directory owned by the user with mode 0700.
  *
  * Skip for one session with CLAUDE_SKIP_VERIFY=1.
  */
@@ -87,18 +97,58 @@ function worktrees(root) {
     .filter((dir) => fs.existsSync(path.join(dir, ".git")));
 }
 
-const baselineFile = (dir, root) => path.join(dir, `repo-${sha(root).slice(0, 16)}.json`);
+function gateBase() {
+  if (process.env.CLAUDE_VERIFY_GATE_DIR) return process.env.CLAUDE_VERIFY_GATE_DIR;
+  const home = process.env.XDG_RUNTIME_DIR || process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local", "state");
+  return path.join(home, "claude-verify-gate");
+}
 
-// First writer wins ("wx"), so parallel tool calls can't overwrite a baseline.
-function remember(dir, root) {
-  const file = baselineFile(dir, root);
-  if (fs.existsSync(file)) return;
-  fs.mkdirSync(dir, { recursive: true });
+// Stored state decides what gets fingerprinted and reported, so nobody else may write it.
+function privateDir(dir, create) {
+  if (create) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!st) return false;
+  const mine = !process.getuid || st.uid === process.getuid();
+  const closed = process.platform === "win32" || (st.mode & 0o077) === 0;
+  if (!st.isDirectory() || !mine || !closed) {
+    throw new Error(`${dir} must be a private directory: not a symlink, owned by you, mode 0700`);
+  }
+  return true;
+}
+
+function sessionDir(id, create) {
+  const dir = path.join(gateBase(), String(id || "unknown").replace(/[^\w-]/g, "_"));
+  return privateDir(path.dirname(dir), create) && privateDir(dir, create) ? dir : null;
+}
+
+// Temp file plus rename (or link, to keep an existing file): never a partial file, never through a symlink.
+function writePrivate(dir, name, text, keepExisting = false) {
+  const tmp = path.join(dir, `.${name}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`);
+  fs.writeFileSync(tmp, text, { flag: "wx", mode: 0o600 });
+  if (!keepExisting) return fs.renameSync(tmp, path.join(dir, name));
   try {
-    fs.writeFileSync(file, JSON.stringify(fingerprint(root)), { flag: "wx" });
+    fs.linkSync(tmp, path.join(dir, name));
   } catch (err) {
     if (err.code !== "EEXIST") throw err;
+  } finally {
+    fs.rmSync(tmp);
   }
+}
+
+const key = (root) => sha(root).slice(0, 16);
+
+// First writer wins, so parallel tool calls can't replace a baseline.
+function remember(id, root) {
+  const dir = sessionDir(id, true);
+  const name = `repo-${key(root)}.json`;
+  if (!fs.existsSync(path.join(dir, name))) writePrivate(dir, name, JSON.stringify(fingerprint(root)), true);
+}
+
+function trustedPrefixes() {
+  return (process.env.CLAUDE_VERIFY_TRUSTED_ROOTS || "")
+    .split(path.delimiter)
+    .filter((p) => path.isAbsolute(p))
+    .map((p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p)));
 }
 
 function bashDirs(command, cwd) {
@@ -111,11 +161,11 @@ function bashDirs(command, cwd) {
   return dirs;
 }
 
-function seen(dir, input, cwd) {
+function seen(id, input, cwd) {
   const tool = input.tool_input || {};
   const file = tool.file_path || tool.notebook_path;
   const dirs = [cwd, ...(file ? [path.dirname(path.resolve(cwd, file))] : []), ...bashDirs(tool.command, cwd)];
-  for (const root of new Set(dirs.map(repoRoot))) if (root) remember(dir, root);
+  for (const root of new Set(dirs.map(repoRoot))) if (root) remember(id, root);
 }
 
 function runVerify(root, deadline) {
@@ -134,78 +184,112 @@ function runVerify(root, deadline) {
   return output.trimEnd().split("\n").slice(-TAIL_LINES).join("\n");
 }
 
-function stop(dir, input, cwdRoot) {
-  const family = cwdRoot ? worktrees(cwdRoot) : [];
-  const known = fs.existsSync(dir)
-    ? fs.readdirSync(dir).filter((f) => f.startsWith("repo-")).map((f) => readJson(path.join(dir, f))).filter(Boolean)
+function stop(id, input, project, cwdRoot) {
+  const family = project ? worktrees(project) : [];
+  const prefixes = trustedPrefixes();
+  const trusted = (root) =>
+    root === project || family.includes(root) || prefixes.some((p) => root === p || root.startsWith(p + path.sep));
+
+  const stored = sessionDir(id, false);
+  const known = stored
+    ? fs.readdirSync(stored).filter((f) => f.startsWith("repo-")).map((f) => readJson(path.join(stored, f)))
     : [];
-  const baseline = new Map(known.map((b) => [b.root, b]));
+  const baseline = new Map(known.filter((b) => b && typeof b.root === "string").map((b) => [b.root, b]));
   const familyHeads = family.map((r) => baseline.get(r)).filter(Boolean).map((b) => b.head);
 
-  const roots = [...new Set([...(cwdRoot ? [cwdRoot] : []), ...family, ...baseline.keys()])];
+  const roots = [...new Set([project, cwdRoot, ...family, ...baseline.keys()])].filter(Boolean);
   const candidates = roots.filter((r) => fs.existsSync(path.join(r, "scripts", "verify")));
   if (!candidates.length) return null;
 
-  const stateFile = path.join(dir, "gate.json");
-  const state = readJson(stateFile) || {};
+  const state = (stored && readJson(path.join(stored, "gate.json"))) || {};
   const passed = state.passed || {};
-  const budget = Number(process.env.CLAUDE_VERIFY_BUDGET_MS) || BUDGET_MS;
-  const deadline = Date.now() + budget;
+  const told = state.told || {};
+  const deadline = Date.now() + (Number(process.env.CLAUDE_VERIFY_BUDGET_MS) || BUDGET_MS);
   const failures = [];
+  const unverified = [];
 
   for (const root of candidates) {
     const now = fingerprint(root);
     const base = baseline.get(root);
-    const changed = base ? base.tree !== now.tree : now.dirty || (familyHeads.length > 0 && !familyHeads.includes(now.head));
-    if (!changed || passed[root] === now.tree) continue;
+    const newCommit = family.includes(root) && familyHeads.length > 0 && !familyHeads.includes(now.head);
+    const changed = base ? base.tree !== now.tree : now.dirty || newCommit;
+    if (!changed) continue;
+    if (!trusted(root)) {
+      unverified.push({ root, tree: now.tree });
+      continue;
+    }
+    if (passed[root] === now.tree) continue;
     const output = runVerify(root, deadline);
     if (output === null) passed[root] = now.tree;
     else failures.push({ root, output });
   }
 
-  const marker = path.join(dir, "failed.json");
-  fs.mkdirSync(dir, { recursive: true });
-  if (!failures.length) {
-    fs.writeFileSync(stateFile, JSON.stringify({ passed, blocks: 0 }));
-    fs.rmSync(marker, { force: true });
+  if (!failures.length && !unverified.length) {
+    if (stored) {
+      writePrivate(stored, "gate.json", JSON.stringify({ passed, told, blocks: 0 }));
+      fs.rmSync(path.join(stored, "failed.json"), { force: true });
+    }
     return null;
   }
 
-  const blocks = input.stop_hook_active ? (state.blocks || 0) + 1 : 1;
+  const dir = sessionDir(id, true);
+  const blocks = !failures.length ? 0 : input.stop_hook_active ? (state.blocks || 0) + 1 : 1;
   const gaveUp = blocks > MAX_BLOCKS;
-  fs.writeFileSync(stateFile, JSON.stringify({ passed, blocks: gaveUp ? 0 : blocks }));
-  fs.writeFileSync(
-    marker,
-    JSON.stringify({ session_id: input.session_id, at: new Date().toISOString(), gaveUp, repos: failures }, null, 2),
-  );
+  const news = unverified.filter((u) => told[u.root] !== u.tree);
+  for (const u of unverified) told[u.root] = u.tree;
+  for (const f of failures) {
+    f.log = path.join(dir, `verify-${key(f.root)}.log`);
+    writePrivate(dir, path.basename(f.log), f.output);
+  }
+  writePrivate(dir, "gate.json", JSON.stringify({ passed, told, blocks: gaveUp ? 0 : blocks }));
+  const marker = {
+    session_id: input.session_id,
+    at: new Date().toISOString(),
+    gaveUp,
+    repos: failures.map(({ root, log }) => ({ root, log })),
+    unverified: unverified.map((u) => u.root),
+  };
+  writePrivate(dir, "failed.json", JSON.stringify(marker, null, 2));
 
+  const skipped = unverified.length
+    ? `NOT VERIFIED: ${unverified.map((u) => u.root).join(", ")} changed, but the gate only runs scripts/verify in the project repo, its worktrees and CLAUDE_VERIFY_TRUSTED_ROOTS.`
+    : "";
   const where = failures.map((f) => f.root).join(", ");
   if (gaveUp) {
-    const stopReason = `VERIFY FAILED: scripts/verify still fails in ${where} after ${MAX_BLOCKS} tries. This work is not done. Details: ${marker}`;
+    const stopReason = `VERIFY FAILED: scripts/verify still fails in ${where} after ${MAX_BLOCKS} tries. This work is not done. Logs: ${dir} ${skipped}`.trim();
     return { continue: false, stopReason, systemMessage: stopReason };
   }
-  const detail = failures.map((f) => `--- ${f.root}\n${f.output}`).join("\n");
-  return {
-    decision: "block",
-    reason: `scripts/verify failed in ${where} (try ${blocks} of ${MAX_BLOCKS}). Fix the cause, don't skip or weaken checks, then finish. Last output:\n${detail}`,
-  };
+  if (failures.length) {
+    const detail = failures.map((f) => `--- ${f.root}\n${f.output}`).join("\n");
+    return {
+      decision: "block",
+      reason: `scripts/verify failed in ${where} (try ${blocks} of ${MAX_BLOCKS}). Fix the cause, don't skip or weaken checks, then finish. ${skipped}\nLast output:\n${detail}`,
+    };
+  }
+  if (news.length && !input.stop_hook_active) {
+    return {
+      decision: "block",
+      reason: `${skipped} Do not call that work verified. If you ran its checks yourself, say which and what they printed; otherwise say in your final message that it is unverified.`,
+    };
+  }
+  return { systemMessage: skipped };
 }
 
 function run(mode, input) {
   if (process.env.CLAUDE_SKIP_VERIFY === "1") return null;
 
   const cwd = input.cwd || process.cwd();
-  const id = String(input.session_id || "unknown").replace(/[^\w.-]/g, "_");
-  const dir = path.join(process.env.CLAUDE_VERIFY_GATE_DIR || path.join(os.tmpdir(), "claude-verify-gate"), id);
-
-  if (mode === "seen") return seen(dir, input, cwd), null;
+  const id = input.session_id;
+  if (mode === "seen") return seen(id, input, cwd), null;
 
   const cwdRoot = repoRoot(cwd);
+  // The project dir stays put when the session cd-s elsewhere, so a cd can't move trust.
+  const project = process.env.CLAUDE_PROJECT_DIR ? repoRoot(process.env.CLAUDE_PROJECT_DIR) : cwdRoot;
   if (mode === "start") {
-    if (cwdRoot) for (const root of new Set([cwdRoot, ...worktrees(cwdRoot)])) remember(dir, root);
+    for (const root of new Set([project, cwdRoot, ...(project ? worktrees(project) : [])])) if (root) remember(id, root);
     return null;
   }
-  return stop(dir, input, cwdRoot);
+  return stop(id, input, project, cwdRoot);
 }
 
 function main() {
