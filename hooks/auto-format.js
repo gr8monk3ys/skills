@@ -11,7 +11,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 
 // Error logging utility
 function logError(context, err) {
@@ -65,45 +65,26 @@ async function readStdin() {
   });
 }
 
-// Run formatter
+// First installed formatter wins. Each runs as the project's own binary with the
+// path as one argument: a file name must never reach a shell.
+const FORMATTERS = [
+  { bin: "prettier", args: ["--write"] },
+  { bin: "biome", args: ["format", "--write"] },
+  { bin: "eslint", args: ["--fix"], only: "javascript" },
+];
+
 function runFormatter(filePath, formatType) {
-  // Check for prettier in node_modules or globally
-  try {
-    if (fs.existsSync("node_modules/.bin/prettier")) {
-      execSync(`npx prettier --write "${filePath}"`, { stdio: "pipe" });
-      console.error(`Formatted ${filePath} with prettier`);
-      return true;
-    }
-  } catch {
-    // Prettier failed, try next formatter
-  }
-
-  // Check for biome
-  try {
-    if (fs.existsSync("node_modules/.bin/biome")) {
-      execSync(`npx @biomejs/biome format --write "${filePath}"`, {
-        stdio: "pipe",
-      });
-      console.error(`Formatted ${filePath} with biome`);
-      return true;
-    }
-  } catch {
-    // Biome failed, try next formatter
-  }
-
-  // Check for eslint (JS/TS only)
-  if (formatType === "javascript") {
+  for (const { bin, args, only } of FORMATTERS) {
+    const local = path.join("node_modules", ".bin", bin);
+    if ((only && only !== formatType) || !fs.existsSync(local)) continue;
     try {
-      if (fs.existsSync("node_modules/.bin/eslint")) {
-        execSync(`npx eslint --fix "${filePath}"`, { stdio: "pipe" });
-        console.error(`Fixed ${filePath} with eslint`);
-        return true;
-      }
+      execFileSync(local, [...args, filePath], { stdio: "pipe" });
+      console.error(`Formatted ${filePath} with ${bin}`);
+      return true;
     } catch {
-      // ESLint failed
+      // This formatter failed, try the next one
     }
   }
-
   return false;
 }
 
