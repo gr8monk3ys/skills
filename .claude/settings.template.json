@@ -23,15 +23,24 @@
       "Bash(npm publish *)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./secrets/**)",
-      "Read(./**/credentials*)",
-      "Read(./**/*.pem)",
-      "Read(./**/*.key)",
-      "Write(./.env)",
-      "Write(./.env.*)",
-      "Write(./secrets/**)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(*.pem)",
+      "Read(*.key)",
+      "Read(*.p12)",
+      "Read(*.pfx)",
+      "Read(credentials.json)",
+      "Read(serviceAccount*.json)",
+      "Read(secrets/**)",
+      "Read(!*.example)",
+      "Read(!*.template)",
+      "Read(!*.sample)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Edit(secrets/**)",
+      "Edit(!*.example)",
+      "Edit(!*.template)",
+      "Edit(!*.sample)",
       "Bash(rm -rf *)",
       "Bash(curl * | sh)",
       "Bash(curl * | bash)"
@@ -58,8 +67,7 @@
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": false,
-    "excludedCommands": ["git", "gh", "docker", "kubectl"],
-    "_comment": "Sandbox provides additional security for bash commands"
+    "_comment": "Sandbox provides additional security for bash commands. No excludedCommands on purpose: an entry runs outside the sandbox with no prompt, and git, gh, docker and kubectl are the commands that can push, publish and reach a cluster. Add one only for a tool that cannot run sandboxed, as a Bash-rule pattern such as \"docker build *\" (a bare name matches only the command with no arguments)."
   },
 
   "hooks": {
