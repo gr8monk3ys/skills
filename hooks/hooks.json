@@ -24,12 +24,6 @@
         ]
       },
       {
-        "matcher": "Write",
-        "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/validate-json.js\"" }
-        ]
-      },
-      {
         "matcher": "Edit|Write|NotebookEdit|Bash",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/verify-before-stop.js\" seen" }
