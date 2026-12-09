@@ -5,6 +5,18 @@ All notable changes to Lorenzo's Claude Code plugin will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.2](https://github.com/gr8monk3ys/skills/compare/v4.5.1...v4.5.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **hooks:** auto-format no longer passes file names through a shell ([#78](https://github.com/gr8monk3ys/skills/issues/78)) ([b2573c1](https://github.com/gr8monk3ys/skills/commit/b2573c147efe091dfb61508c97632cb77497c1fb))
+* **hooks:** remove seven hooks whose output nothing reads ([#77](https://github.com/gr8monk3ys/skills/issues/77)) ([ba16d9f](https://github.com/gr8monk3ys/skills/commit/ba16d9f6347d5ce574af7d24fd45a3af3033e621))
+* **hooks:** remove the completion notification hook ([#79](https://github.com/gr8monk3ys/skills/issues/79)) ([1faa77b](https://github.com/gr8monk3ys/skills/commit/1faa77bdbfde7781be983ec0b366eaccb713e552))
+* **hooks:** remove the JSON check that blocked writes without a reason ([#76](https://github.com/gr8monk3ys/skills/issues/76)) ([ee44897](https://github.com/gr8monk3ys/skills/commit/ee44897e5741b86457608c491a98bed4f88cd949))
+* **hooks:** remove the prompt-scoring hook ([#74](https://github.com/gr8monk3ys/skills/issues/74)) ([854dd12](https://github.com/gr8monk3ys/skills/commit/854dd1231c63d7a7a13078e1b9226794db709fbb))
+* **hooks:** stop writing tool input to disk ([#75](https://github.com/gr8monk3ys/skills/issues/75)) ([b06aa0e](https://github.com/gr8monk3ys/skills/commit/b06aa0e5bc10e4883b449cab39577bf69ea4a5ee))
+
 ## [4.5.1](https://github.com/gr8monk3ys/skills/compare/v4.5.0...v4.5.1) (2026-12-09)
 
 
