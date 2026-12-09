@@ -5,6 +5,13 @@ All notable changes to Lorenzo's Claude Code plugin will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0](https://github.com/gr8monk3ys/skills/compare/v4.4.0...v4.5.0) (2026-12-09)
+
+
+### Features
+
+* **marketplace:** add founder-skill and i-have-adhd, pinned to commits ([#69](https://github.com/gr8monk3ys/skills/issues/69)) ([6da10d2](https://github.com/gr8monk3ys/skills/commit/6da10d27556d5e2193ef55596a128d703fac9097))
+
 ## [4.4.0](https://github.com/gr8monk3ys/skills/compare/v4.3.0...v4.4.0) (2026-12-08)
 
 
