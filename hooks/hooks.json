@@ -33,8 +33,7 @@
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/verify-before-stop.js\"", "timeout": 900, "statusMessage": "Running scripts/verify..." },
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify-completion.js\"" }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/verify-before-stop.js\"", "timeout": 900, "statusMessage": "Running scripts/verify..." }
         ]
       }
     ]

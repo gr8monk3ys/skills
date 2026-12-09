@@ -311,7 +311,7 @@ function doctor() {
     { name: "commands", expected: 17 },
     { name: "agents", expected: 6 },
     { name: "skills", expected: 14 },
-    { name: "hooks", expected: 6 }, // hooks.json + 5 hook scripts
+    { name: "hooks", expected: 5 }, // hooks.json + 4 hook scripts
   ];
 
   for (const component of components) {

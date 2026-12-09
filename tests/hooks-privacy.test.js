@@ -20,7 +20,10 @@ function runEveryHook(check) {
   const box = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hooks-privacy-")));
   const dirs = Object.fromEntries(["home", "project", "gate", "bin"].map((d) => [d, path.join(box, d)]));
   for (const d of Object.values(dirs)) fs.mkdirSync(d);
-  // Only node and git are reachable, so a hook cannot raise a desktop notification or call gh from a test.
+  // Only node, git and stand-in notifiers are reachable, so a hook cannot raise a real desktop notification or call gh from a test.
+  for (const notifier of ["notify-send", "osascript", "powershell"]) {
+    fs.writeFileSync(path.join(dirs.bin, notifier), `#!/bin/sh\necho ${notifier} >> "${path.join(box, "notified")}"\n`, { mode: 0o755 });
+  }
   fs.symlinkSync(process.execPath, path.join(dirs.bin, "node"));
   fs.symlinkSync(execFileSync("which", ["git"], { encoding: "utf8" }).trim(), path.join(dirs.bin, "git"));
   const env = {
@@ -73,6 +76,15 @@ test("no hook leaves files in the project or the home directory", () => {
       [dirs.home, dirs.project].flatMap((d) => fs.readdirSync(d, { recursive: true })),
       [],
       `${event} hook \`${command}\` created these under ${path.relative(box, dirs.home)}/ or ${path.relative(box, dirs.project)}/. Nothing reads a log a hook writes: to tell Claude something print it on stdout, and keep state the hook itself needs in its own state directory, as verify-before-stop.js does.`,
+    );
+  });
+});
+
+test("no hook raises a desktop notification", () => {
+  runEveryHook(({ event, command, box }) => {
+    assert.ok(
+      !fs.existsSync(path.join(box, "notified")),
+      `${event} hook \`${command}\` raised a desktop notification. Claude Code sends its own (agentPushNotifEnabled, preferredNotifChannel), and a Stop hook cannot know whether the turn is really over: the verify gate may still block it.`,
     );
   });
 });
