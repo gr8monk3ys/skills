@@ -16,7 +16,7 @@ function filesUnder(dir) {
   });
 }
 
-test("no hook writes tool input to disk", () => {
+function runEveryHook(check) {
   const box = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hooks-privacy-")));
   const dirs = Object.fromEntries(["home", "project", "gate", "bin"].map((d) => [d, path.join(box, d)]));
   for (const d of Object.values(dirs)) fs.mkdirSync(d);
@@ -50,13 +50,29 @@ test("no hook writes tool input to disk", () => {
         last_assistant_message: CANARY,
       };
       spawnSync(command, { shell: true, cwd: dirs.project, env, input: JSON.stringify(input), encoding: "utf8" });
-      const leaked = filesUnder(box).filter((f) => fs.readFileSync(f, "utf8").includes(CANARY));
-      assert.deepStrictEqual(
-        leaked.map((f) => path.relative(box, f)),
-        [],
-        `${event} hook \`${command}\` wrote tool input to disk. Hooks may record that something happened, never what was in it: file contents and commands can hold secrets.`,
-      );
+      check({ event, command, box, dirs });
     }
   }
   fs.rmSync(box, { recursive: true });
+}
+
+test("no hook writes tool input to disk", () => {
+  runEveryHook(({ event, command, box }) => {
+    const leaked = filesUnder(box).filter((f) => fs.readFileSync(f, "utf8").includes(CANARY));
+    assert.deepStrictEqual(
+      leaked.map((f) => path.relative(box, f)),
+      [],
+      `${event} hook \`${command}\` wrote tool input to disk. Hooks may record that something happened, never what was in it: file contents and commands can hold secrets.`,
+    );
+  });
+});
+
+test("no hook leaves files in the project or the home directory", () => {
+  runEveryHook(({ event, command, box, dirs }) => {
+    assert.deepStrictEqual(
+      [dirs.home, dirs.project].flatMap((d) => fs.readdirSync(d, { recursive: true })),
+      [],
+      `${event} hook \`${command}\` created these under ${path.relative(box, dirs.home)}/ or ${path.relative(box, dirs.project)}/. Nothing reads a log a hook writes: to tell Claude something print it on stdout, and keep state the hook itself needs in its own state directory, as verify-before-stop.js does.`,
+    );
+  });
 });

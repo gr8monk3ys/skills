@@ -8,7 +8,7 @@
 Slash commands that scaffold Next.js, React, and Supabase code, skills that hold that code to one set of conventions, and a routing hook that picks the skill from your prompt. Composes with [superpowers](https://github.com/obra/superpowers): that plugin owns the process, this one owns the stack.
 
 <!-- AUTOGEN:counts -->
-**17 commands** · **6 agents** · **25 skills** · **12 hooks** · **2 monitors**
+**17 commands** · **6 agents** · **25 skills** · **5 hooks** · **2 monitors**
 <!-- /AUTOGEN:counts -->
 
 ---
@@ -222,14 +222,7 @@ Each skill has a page written for the human deciding whether to reach for it. Th
 | `auto-format` |  |
 | `block-sensitive-files` |  |
 | `notify-completion` |  |
-| `pre-compact` |  |
-| `session-end` |  |
-| `session-start` |  |
-| `setup` |  |
 | `standards` |  |
-| `status-line` |  |
-| `subagent-start` |  |
-| `subagent-stop` |  |
 | `verify-before-stop` |  |
 <!-- /AUTOGEN:hooks -->
 
