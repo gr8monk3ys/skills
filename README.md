@@ -68,7 +68,7 @@ Installing from GitHub rather than the registry is deliberate: `@gr8monk3ys/clau
 <details>
 <summary><strong>Per repository</strong>, so every clone and cloud session loads it</summary>
 
-The marketplace also lists three upstream plugins, each pinned to a commit: `mattpocock-skills` ([mattpocock/skills](https://github.com/mattpocock/skills)), `impeccable` ([pbakaus/impeccable](https://github.com/pbakaus/impeccable)) and `ponytail` ([DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)). To bump one, change its `sha` here; every repo picks it up on its next session.
+The marketplace also lists five upstream plugins, each pinned to a commit: `mattpocock-skills` ([mattpocock/skills](https://github.com/mattpocock/skills)), `impeccable` ([pbakaus/impeccable](https://github.com/pbakaus/impeccable)), `ponytail` ([DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)), `founder-skill` ([Jakeschincariol/founder-skill](https://github.com/Jakeschincariol/founder-skill)) and `i-have-adhd` ([ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd)). The last two are enabled at user scope (the cloud setup script and `claude-sync` in dotfiles), not per repository. To bump one, change its `sha` here; every repo picks it up on its next session.
 
 In a repository's `.claude/settings.json`:
 
