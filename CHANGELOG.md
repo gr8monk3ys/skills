@@ -5,6 +5,14 @@ All notable changes to Lorenzo's Claude Code plugin will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.1](https://github.com/gr8monk3ys/skills/compare/v4.5.0...v4.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **hooks:** verify gate can no longer end a session green while verify fails ([#71](https://github.com/gr8monk3ys/skills/issues/71)) ([163344c](https://github.com/gr8monk3ys/skills/commit/163344cbca46691e49c8e022f2ea626eb946ba93))
+* **settings:** one canonical secret-file deny list; drop sandbox exclusions from the template ([#72](https://github.com/gr8monk3ys/skills/issues/72)) ([90264d9](https://github.com/gr8monk3ys/skills/commit/90264d938d467623f3c85bd6857b766cf6c25f03))
+
 ## [4.5.0](https://github.com/gr8monk3ys/skills/compare/v4.4.0...v4.5.0) (2026-12-09)
 
 
