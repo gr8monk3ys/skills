@@ -86,7 +86,7 @@ In a repository's `.claude/settings.json`:
 }
 ```
 
-**Verify gate.** In any repo with a `scripts/verify`, the `verify-before-stop` hook runs it before a session can finish, if the session changed anything. A failure sends the output back to Claude to fix; after three failed tries the session may stop with a warning. `CLAUDE_SKIP_VERIFY=1` turns it off for one session.
+**Verify gate.** In any repo with a `scripts/verify`, the `verify-before-stop` hook runs it before a session can finish, if the session changed that repo. It covers the repo the session started in, that repo's worktrees, and every repo a file edit or a Bash `cd` / `git -C` touched. A failure sends the output back to Claude to fix. After three failed tries in one turn the session is halted with a `VERIFY FAILED` stop reason, and every failing stop leaves `<tmpdir>/claude-verify-gate/<session_id>/failed.json` (set `CLAUDE_VERIFY_GATE_DIR` to move it) until a later stop passes, so a script that launched the session can tell it did not end green. `CLAUDE_SKIP_VERIFY=1` turns the gate off for one session.
 
 </details>
 
