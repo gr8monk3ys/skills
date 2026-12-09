@@ -56,10 +56,6 @@ _Avoid_: Index, menu
 The `docs/<bucket>/<skill>.md` page every promoted skill must have, written for the human choosing it.
 _Avoid_: Skill readme
 
-**Skill rule**:
-An entry in `hooks/skill-rules.json` that `skill-activator.js` evaluates to suggest a skill for a prompt.
-_Avoid_: Trigger rule
-
 **lcc**:
 The `lorenzo-claude` CLI (`bin/cli.js`, alias `lcc`) that installs and diagnoses the plugin (`install`, `doctor`).
 _Avoid_: Installer script

@@ -8,7 +8,7 @@
 Slash commands that scaffold Next.js, React, and Supabase code, skills that hold that code to one set of conventions, and a routing hook that picks the skill from your prompt. Composes with [superpowers](https://github.com/obra/superpowers): that plugin owns the process, this one owns the stack.
 
 <!-- AUTOGEN:counts -->
-**17 commands** · **6 agents** · **25 skills** · **16 hooks** · **2 monitors**
+**17 commands** · **6 agents** · **25 skills** · **15 hooks** · **2 monitors**
 <!-- /AUTOGEN:counts -->
 
 ---
@@ -126,7 +126,6 @@ This plugin focuses on **stack-specific scaffolding**. Process discipline — br
 
 - **superpowers** handles *how* to work.
 - **lorenzos-claude-code** handles *what* to build: concrete Next.js, React, and Supabase scaffolds.
-- The `skill-activator` hook (in this plugin) scores incoming prompts across keywords, patterns, file paths, directories, and intents, then routes to the right skill — whether that skill lives here or in superpowers.
 
 Skills of ours that would have duplicated a superpowers one are deliberately kept unshipped, so routing never has two right answers.
 
@@ -229,7 +228,6 @@ Each skill has a page written for the human deciding whether to reach for it. Th
 | `session-end` |  |
 | `session-start` |  |
 | `setup` |  |
-| `skill-activator` |  |
 | `standards` |  |
 | `status-line` |  |
 | `subagent-start` |  |
@@ -257,25 +255,6 @@ Background watchers (`.claude/monitors/monitors.json`) stream long-running comma
 | `memory` | Cross-session memory |
 | `playwright` | Browser automation |
 | `github` | PRs, issues, repository operations |
-
----
-
-## Skill auto-routing
-
-The `skill-activator` hook scores prompts across five dimensions with weighted confidence:
-
-| Dimension | Weight |
-| --- | --- |
-| Keywords | 2 |
-| Patterns | 3 |
-| File paths | 4 |
-| Directories | 5 |
-| Intents | 4 |
-| laya pick (optional) | 4 |
-
-At ≥8 points the matching skill is auto-activated; at ≥5 points it is suggested. Rules live in `hooks/skill-rules.json`. The activator surfaces both this plugin's stack skills and any superpowers skills that match — one routing layer for the whole toolkit.
-
-The laya row is off by default. Set `SKILL_ACTIVATOR_LAYA_URL` to a [laya-serve](https://github.com/NandhaKishorM/laya) endpoint and the activator asks it, in one forward pass, which skill the prompt is about. That catches prompts that mean a skill without using its keywords. A pick at or above `SKILL_ACTIVATOR_LAYA_MIN_CONFIDENCE` (default 0.5) adds one intent-sized vote. That can tip a borderline skill over a threshold but can never activate one alone. Optional: `SKILL_ACTIVATOR_LAYA_API_KEY` and `SKILL_ACTIVATOR_LAYA_TIMEOUT_MS` (default 800). Timeouts and errors are ignored.
 
 ---
 

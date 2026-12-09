@@ -16,13 +16,10 @@ transitions that don't arrive as events.
 
 ## When to reach for it
 
-It activates on its own. A `UserPromptSubmit` hook scores each prompt against
-`hooks/skill-rules.json` and loads the skill when the score clears its
-threshold — "every 10 minutes", "watch the deploy", "babysit this PR", a
-mention of `monitors.json`, all score.
-
-Type `/background-automation` when you're setting up automation the hook won't
-recognise as such, or configuring monitors for a project.
+Type `/background-automation`, or the agent reaches for it automatically when a
+task fits: Claude Code matches the request against the skill's description.
+Type it yourself when you're setting up automation that doesn't read as such,
+or configuring monitors for a project.
 
 ## Picking the primitive
 

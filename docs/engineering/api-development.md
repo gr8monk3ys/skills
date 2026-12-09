@@ -13,18 +13,10 @@ afterwards, including the ones no command scaffolded.
 
 ## When to reach for it
 
-It activates on its own. A `UserPromptSubmit` hook scores your prompt against
-`hooks/skill-rules.json` — keywords, regex patterns, file paths, directories,
-and intent phrasings, each weighted — and at a confidence of 8 or more it tells
-the agent to load this skill; between 5 and 8 it only suggests it.
-
-Prose alone rarely gets there. "Add an endpoint" scores 6, which is a
-suggestion; naming the file it goes in, "add an endpoint to
-`app/api/users/route.ts`", scores 30, because the path matches a directory rule,
-a filename pattern, and two keywords at once. This is the general shape of the
-scoring, and the reason to type `/api-development` explicitly for work the
-words won't carry: a rename, a refactor across handlers, a review pass over
-routes you never described in prose at all.
+Type `/api-development`, or the agent reaches for it automatically when a task
+fits: Claude Code matches the request against the skill's description. Type it
+yourself for work the words won't carry: a rename, a refactor across handlers,
+a review pass over routes you never described in prose at all.
 
 ## What it makes the agent good at
 
