@@ -58,6 +58,28 @@
       },
       "homepage": "https://github.com/DietrichGebert/ponytail",
       "category": "productivity"
+    },
+    {
+      "name": "founder-skill",
+      "description": "Jake Schincariol's founder skills: a board, competitor map, 100-buyer consumer panel, pricing, offer, CFO unit economics, marketing, brand, ops, launch and business plan. Upstream, pinned.",
+      "source": {
+        "source": "github",
+        "repo": "Jakeschincariol/founder-skill",
+        "sha": "fd9385b0cfe1b96bebce3898fbd506d73eff5a9d"
+      },
+      "homepage": "https://github.com/Jakeschincariol/founder-skill",
+      "category": "productivity"
+    },
+    {
+      "name": "i-have-adhd",
+      "description": "Ayoub G.'s ADHD output style: next action first, numbered steps, no tangents, state restated each turn. /i-have-adhd turns it on. Upstream, pinned.",
+      "source": {
+        "source": "github",
+        "repo": "ayghri/i-have-adhd",
+        "sha": "e32d02007cdb317887b52327ea66da0cc9c7a319"
+      },
+      "homepage": "https://github.com/ayghri/i-have-adhd",
+      "category": "productivity"
     }
   ]
 }
