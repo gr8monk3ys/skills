@@ -86,7 +86,11 @@ In a repository's `.claude/settings.json`:
 }
 ```
 
-**Verify gate.** In any repo with a `scripts/verify`, the `verify-before-stop` hook runs it before a session can finish, if the session changed anything. A failure sends the output back to Claude to fix; after three failed tries the session may stop with a warning. `CLAUDE_SKIP_VERIFY=1` turns it off for one session.
+**Verify gate.** In any repo with a `scripts/verify`, the `verify-before-stop` hook runs it before a session can finish, if the session changed that repo. A failure sends the output back to Claude to fix; after three failed tries in one turn the session is halted with a `VERIFY FAILED` stop reason. `CLAUDE_SKIP_VERIFY=1` turns the gate off for one session.
+
+`scripts/verify` is code, so the gate runs it only in trusted places: the project repo (where the session started, from `CLAUDE_PROJECT_DIR`; a later `cd` does not change it), git worktrees of that repo, and repos at or under a directory listed in `CLAUDE_VERIFY_TRUSTED_ROOTS` (absolute paths joined with `:`; `;` on Windows). A job runner that works in its own clone directory sets it to that directory, for example `CLAUDE_VERIFY_TRUSTED_ROOTS="$HOME/code/_work"`. A changed repo anywhere else is not run and is reported as `NOT VERIFIED`.
+
+A caller can tell how a session ended from `<state dir>/<session_id>/failed.json`. The file exists exactly when the last stop was not a clean pass, and lists the repos whose verify failed (with the path of a log file) and the repos that changed but were not verified. The state dir is `CLAUDE_VERIFY_GATE_DIR` if set, otherwise `claude-verify-gate` under `$XDG_RUNTIME_DIR`, `$XDG_STATE_HOME` or `~/.local/state`. It has to be a real directory that you own with mode 0700; the gate refuses anything else. Set `CLAUDE_VERIFY_GATE_DIR` in a runner so the location does not depend on the login environment.
 
 </details>
 
