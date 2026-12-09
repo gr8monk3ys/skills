@@ -7,7 +7,7 @@ Project memory for Claude when working in this repository.
 A Claude Code plugin that scaffolds Next.js + React + Supabase code, distributed via npm (`@gr8monk3ys/claude-code-plugin`) and the Claude Code plugin marketplace. Designed to compose with the [superpowers](https://github.com/obra/superpowers) plugin — superpowers handles process, this plugin handles stack-specific scaffolding.
 
 <!-- AUTOGEN:counts -->
-**17 commands** · **6 agents** · **25 skills** · **16 hooks** · **2 monitors**
+**17 commands** · **6 agents** · **25 skills** · **15 hooks** · **2 monitors**
 <!-- /AUTOGEN:counts -->
 
 ## Commands
@@ -95,7 +95,7 @@ A Claude Code plugin that scaffolds Next.js + React + Supabase code, distributed
 commands/<name>.md             # Slash commands — FLAT, never nested (see below)
 agents/<name>.md               # Subagent personas — FLAT, never nested
 skills/<bucket>/<name>/SKILL.md  # engineering|productivity ship; misc|in-progress|deprecated don't
-hooks/                         # Lifecycle hooks (.js scripts + hooks.json + skill-rules.json)
+hooks/                         # Lifecycle hooks (.js scripts + hooks.json)
 .claude-plugin/plugin.json     # Generated — DO NOT hand-edit
 .claude/monitors/              # Background watchers (monitors.json) — counted by sync
 .claude/scripts/               # Repo-internal helpers (not shipped)

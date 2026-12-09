@@ -16,20 +16,11 @@ preference.
 
 ## When to reach for it
 
-It activates on its own. A `UserPromptSubmit` hook scores each prompt against
-`hooks/skill-rules.json` and loads the skill when the score clears its
-threshold. A path does it comfortably — "update `prisma/schema.prisma`" scores
-23 — and so does a clear intent: "add a migration" scores 9. The word
-*migration* by itself scores 5, which is a suggestion rather than an
-activation, and "add an index" doesn't reach even that.
-
-Policy work scores too: "add an RLS policy to the posts table in Supabase" is
-19, and the bare phrasings "write a row level security policy" and "enable RLS
-on the users table" are 11 each. That was a gap until recently — *RLS* appeared
-in none of the rule's keywords, patterns, or intents, so policy prompts scored 4
-and the skill never loaded for the thing its own Security section calls
-non-negotiable. Type `/database-operations` for anything the hook still won't
-score, like reviewing indexes on a schema you haven't named.
+Type `/database-operations`, or the agent reaches for it automatically when a
+task fits: Claude Code matches the request against the skill's description,
+which names schema design, migrations, queries, indexes and RLS policies. Type
+it yourself for anything that match won't catch, like reviewing indexes on a
+schema you haven't named.
 
 ## What it makes the agent good at
 

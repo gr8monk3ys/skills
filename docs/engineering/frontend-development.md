@@ -17,17 +17,10 @@ cheap then and expensive to retrofit once the component is in use.
 
 ## When to reach for it
 
-It activates on its own. A `UserPromptSubmit` hook scores each prompt against
-`hooks/skill-rules.json` and loads the skill when the score clears its
-threshold. Signals add up rather than firing individually: "create a component"
-on its own scores 6 — enough to be suggested, not to activate — while the same
-request with a path in it, "create a component in `src/components/Card.tsx`",
-scores 20, because a file path under a known directory is weighted far above any
-single word. Saying where the work goes is what reliably tips it.
-
-Type `/frontend-development` when you want it for something the hook won't
-catch, such as an accessibility pass over components you aren't describing in
-UI vocabulary.
+Type `/frontend-development`, or the agent reaches for it automatically when a
+task fits: Claude Code matches the request against the skill's description.
+Type it yourself for something that match won't catch, such as an accessibility
+pass over components you aren't describing in UI vocabulary.
 
 ## What it makes the agent good at
 
