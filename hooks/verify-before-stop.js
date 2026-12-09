@@ -16,8 +16,9 @@
  * worktree changed by another session at the same time is seen as changed here.
  *
  * Which repos are run: `scripts/verify` is code, so only trusted roots run it:
- * the project repo ($CLAUDE_PROJECT_DIR, else the hook's cwd), git worktrees of
- * that repo, and repos at or under a directory listed in
+ * the project repo (the one at $CLAUDE_PROJECT_DIR, which Claude Code sets to
+ * where the session started; never the cwd, and no repo if it is unset), git
+ * worktrees of that repo, and repos at or under a directory listed in
  * $CLAUDE_VERIFY_TRUSTED_ROOTS (absolute paths joined with the platform's path
  * delimiter, ":" on Linux and macOS). Trust is decided at Stop from those
  * three sources only, never from stored state. A changed repo outside them is
@@ -283,8 +284,8 @@ function run(mode, input) {
   if (mode === "seen") return seen(id, input, cwd), null;
 
   const cwdRoot = repoRoot(cwd);
-  // The project dir stays put when the session cd-s elsewhere, so a cd can't move trust.
-  const project = process.env.CLAUDE_PROJECT_DIR ? repoRoot(process.env.CLAUDE_PROJECT_DIR) : cwdRoot;
+  // Claude Code sets CLAUDE_PROJECT_DIR to where the session started. The cwd is never trusted: a session can cd anywhere.
+  const project = process.env.CLAUDE_PROJECT_DIR ? repoRoot(process.env.CLAUDE_PROJECT_DIR) : null;
   if (mode === "start") {
     for (const root of new Set([project, cwdRoot, ...(project ? worktrees(project) : [])])) if (root) remember(id, root);
     return null;

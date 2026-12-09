@@ -32,7 +32,7 @@ function raw(dir, session, mode, extra = {}, env = {}) {
     env: {
       ...process.env,
       CLAUDE_SKIP_VERIFY: "",
-      CLAUDE_PROJECT_DIR: "",
+      CLAUDE_PROJECT_DIR: dir,
       CLAUDE_VERIFY_TRUSTED_ROOTS: "",
       CLAUDE_VERIFY_GATE_DIR: GATE,
       ...env,
@@ -252,7 +252,7 @@ test("a verify that outlives the budget counts as a failure, inside the hook tim
   const r = spawnSync("node", [HOOK], {
     input: JSON.stringify({ session_id: s, cwd: dir }),
     encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: "", CLAUDE_VERIFY_GATE_DIR: GATE, CLAUDE_VERIFY_BUDGET_MS: "300" },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_VERIFY_GATE_DIR: GATE, CLAUDE_VERIFY_BUDGET_MS: "300" },
   });
   assert.match(JSON.parse(r.stdout).reason, /timed out/);
 
@@ -391,4 +391,37 @@ test("default state directory is under XDG_RUNTIME_DIR, not the shared temp dir"
   edit(dir);
   hook(dir, s, null, {}, env);
   assert.ok(fs.existsSync(path.join(runtime, "claude-verify-gate", s, "failed.json")));
+});
+
+test("project is repo A, cwd is repo B, both changed: only A runs, B is reported", () => {
+  const a = repo('echo "A broke"; exit 1');
+  const b = untrusted();
+  const s = sid();
+  const env = { CLAUDE_PROJECT_DIR: a };
+  hook(a, s, "start", {}, env);
+  edit(a);
+  edit(b.dir);
+  const out = hook(b.dir, s, null, {}, env);
+  assert.strictEqual(out.decision, "block");
+  assert.match(out.reason, /A broke/);
+  assert.match(out.reason, new RegExp(`NOT VERIFIED: ${fs.realpathSync(b.dir)} `));
+  assert.strictEqual(b.ran(), false);
+  const m = JSON.parse(fs.readFileSync(marker(s), "utf8"));
+  assert.deepStrictEqual(m.repos.map((r) => r.root), [fs.realpathSync(a)]);
+  assert.deepStrictEqual(m.unverified, [fs.realpathSync(b.dir)]);
+});
+
+test("without CLAUDE_PROJECT_DIR the cwd is not trusted: nothing runs outside the allowlist", () => {
+  const b = untrusted();
+  const s = sid();
+  const env = { CLAUDE_PROJECT_DIR: "" };
+  hook(b.dir, s, "start", {}, env);
+  edit(b.dir);
+  const out = hook(b.dir, s, null, {}, env);
+  assert.match(out.reason, /NOT VERIFIED/);
+  assert.strictEqual(b.ran(), false);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(marker(s), "utf8")).unverified, [fs.realpathSync(b.dir)]);
+
+  hook(b.dir, s, null, {}, { ...env, ...trust(b.dir) });
+  assert.strictEqual(b.ran(), true, "the allowlist still works without a project dir");
 });
