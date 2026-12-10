@@ -10,7 +10,7 @@ const PLUGIN_JSON = path.join(REPO_ROOT, '.claude-plugin', 'plugin.json')
 const MARKETPLACE_JSON = path.join(REPO_ROOT, '.claude-plugin', 'marketplace.json')
 const PACKAGE_JSON = path.join(REPO_ROOT, 'package.json')
 const README = path.join(REPO_ROOT, 'README.md')
-const CLAUDE_MD = path.join(REPO_ROOT, 'CLAUDE.md')
+const AGENTS_MD = path.join(REPO_ROOT, 'AGENTS.md')
 const PROMOTED = m.PROMOTED_BUCKETS
 
 const CHECK = process.argv.includes('--check')
@@ -64,7 +64,7 @@ function main() {
   results.push(diffOrWrite(PLUGIN_JSON, nextJson))
 
   // marketplace.json is JSON, so it can't carry AUTOGEN comment markers like
-  // README/CLAUDE.md. Its count prefix inside `description` is regenerated
+  // README/AGENTS.md. Its count prefix inside `description` is regenerated
   // by parsing, editing in place, and re-serializing instead, through the
   // same diffOrWrite drift mechanism as every other target.
   const marketplace = readJson(MARKETPLACE_JSON)
@@ -92,7 +92,7 @@ function main() {
   // other drift and fails CI.
   const required = [
     [README, ['counts', 'commands', 'agents', 'skills', 'hooks', 'monitors']],
-    [CLAUDE_MD, ['counts', 'commands', 'agents', 'skills']],
+    [AGENTS_MD, ['counts', 'commands', 'agents', 'skills']],
   ]
 
   const missingMarkers = []

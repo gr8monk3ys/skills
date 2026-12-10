@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 // Single source of truth for which skill buckets ship in plugin.json, the
-// README/CLAUDE.md AUTOGEN tables, and `lcc install`. sync-manifest.js,
+// README/AGENTS.md AUTOGEN tables, and `lcc install`. sync-manifest.js,
 // bin/cli.js, and tests/run-all.js all import this instead of hardcoding
 // their own copy of the list.
 const PROMOTED_BUCKETS = ['engineering', 'productivity']
