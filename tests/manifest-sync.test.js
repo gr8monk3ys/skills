@@ -181,7 +181,7 @@ test('buildPluginJson assembles a manifest with a skills array, preserves mcpSer
   // 2.1.237 (`claude plugin details` reported the true count for skills but
   // 0 for an explicitly-declared `agents` array of file paths, and matched
   // auto-discovery once the array was removed). commands/agents are still
-  // passed in (sync-manifest.js needs them for the README/CLAUDE.md AUTOGEN
+  // passed in (sync-manifest.js needs them for the README/AGENTS.md AUTOGEN
   // tables and counts) but must not appear in plugin.json's own output —
   // this is the exact thing that silently breaks the install again if
   // someone "helpfully" re-adds them.

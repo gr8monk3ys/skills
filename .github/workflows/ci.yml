@@ -71,7 +71,7 @@ jobs:
           # Each check must FAIL the step when it fails. `test -d X && echo`
           # succeeds overall even when the test fails, which is how these
           # checks kept reporting green after the primitives moved to root.
-          for f in .claude-plugin/plugin.json package.json CLAUDE.md bin/cli.js; do
+          for f in .claude-plugin/plugin.json package.json CLAUDE.md AGENTS.md bin/cli.js; do
             test -f "$f" || { echo "MISSING FILE: $f"; exit 1; }
             echo "ok: $f"
           done
