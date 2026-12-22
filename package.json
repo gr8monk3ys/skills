@@ -37,6 +37,7 @@
   "files": [
     "bin/",
     "scripts/",
+    "!scripts/agent_ratchet.py",
     "commands/",
     "agents/",
     "skills/",
@@ -57,7 +58,7 @@
   "scripts": {
     "test": "node tests/run-all.js && node --test tests/manifest-sync.test.js tests/hooks-registration.test.js tests/hooks-privacy.test.js tests/auto-format.test.js tests/verify-before-stop.test.js tests/standards.test.js tests/block-sensitive-files.test.js tests/settings-template.test.js",
     "lint": "eslint .",
-    "check": "bun run lint && bun run sync:check && bun run test",
+    "check": "python3 scripts/agent_ratchet.py && bun run lint && bun run sync:check && bun run test",
     "sync": "node scripts/sync-manifest.js",
     "sync:check": "node scripts/sync-manifest.js --check",
     "install:local": "node bin/cli.js install",
