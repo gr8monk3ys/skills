@@ -122,20 +122,20 @@ installed user. `tests/run-all.js` and CI both fail on a nested file; do not
 
 ## Skill buckets
 
-`engineering/` and `productivity/` are the promoted buckets — exactly these ship in `plugin.json`, the README tables, and `lcc install` (enforced by `scanSkills` in `scripts/lib/manifest.js`, not by convention). `misc/` holds skills that overlap superpowers, kept unshipped on purpose. Promote by moving the folder and running `npm run sync`.
+`engineering/` and `productivity/` are the promoted buckets — exactly these ship in `plugin.json`, the README tables, and `lcc install` (enforced by `scanSkills` in `scripts/lib/manifest.js`, not by convention). `misc/` holds skills that overlap superpowers, kept unshipped on purpose. Promote by moving the folder and running `bun run sync`.
 
 `ask-lorenzo` is the router. When you add, rename, remove, or change the behaviour of a user-reachable command or promoted skill, re-read its SKILL.md and update the map — a router that lies is worse than none.
 
 Every promoted skill also has a docs page at `docs/<bucket>/<skill>.md`, written
 for the human choosing whether to reach for it. Adding, renaming, or changing a
 promoted skill means creating or re-syncing that page — see
-[.agents/writing-docs.md](.agents/writing-docs.md). `npm test` fails when pages
+[.agents/writing-docs.md](.agents/writing-docs.md). `bun run test` fails when pages
 and promoted skills disagree.
 
 ## Workflow
 
-- Edit commands/agents/skills as `.md` files; the manifest regenerates automatically (`npm run sync`).
-- `npm run sync:check` is wired into pre-commit and CI — drift fails the build.
+- Edit commands/agents/skills as `.md` files; the manifest regenerates automatically (`bun run sync`).
+- `bun run sync:check` is wired into pre-commit and CI — drift fails the build.
 - See [ROADMAP.md](ROADMAP.md) for upcoming work.
 
 ## Agent skills
