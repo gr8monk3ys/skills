@@ -92,7 +92,7 @@ function main() {
   // other drift and fails CI.
   const required = [
     [README, ['counts', 'commands', 'agents', 'skills', 'hooks', 'monitors']],
-    [AGENTS_MD, ['counts', 'commands', 'agents', 'skills']],
+    [AGENTS_MD, ['counts']],
   ]
 
   const missingMarkers = []

@@ -24,12 +24,14 @@ Expected:
 - `install` ends with `Installation Complete!`.
 - `doctor` lists `commands`, `agents`, `skills` and `hooks` with file counts and
   ends with `All checks passed! Plugin is healthy.` The counts must match the
-  AUTOGEN line at the top of `CLAUDE.md` (hooks shows one more: `hooks.json`
+  AUTOGEN line at the top of `AGENTS.md` (hooks shows one more: `hooks.json`
   sits beside the scripts).
 - `validate-plugin.js` ends with `All validations passed!` and the same totals.
 - `version` prints the version in `package.json`.
 
 If a count is off after adding or moving a file, run `npm run sync` and check
-the file is not nested (commands and agents must be flat, see `CLAUDE.md`).
+the file is not nested (commands and agents must be flat, see `AGENTS.md`).
 
 Nothing stays running, so there is nothing to stop.
+
+The top features, each with its check, are in `features/README.md`.
