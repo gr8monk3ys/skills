@@ -51,18 +51,19 @@
     "LICENSE",
     "LICENSES/"
   ],
+  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=18.0.0"
   },
   "scripts": {
     "test": "node tests/run-all.js && node --test tests/manifest-sync.test.js tests/hooks-registration.test.js tests/hooks-privacy.test.js tests/auto-format.test.js tests/verify-before-stop.test.js tests/standards.test.js tests/block-sensitive-files.test.js tests/settings-template.test.js",
     "lint": "eslint .",
-    "check": "python3 scripts/agent_ratchet.py && npm run lint && npm run sync:check && npm test",
+    "check": "python3 scripts/agent_ratchet.py && bun run lint && bun run sync:check && bun run test",
     "sync": "node scripts/sync-manifest.js",
     "sync:check": "node scripts/sync-manifest.js --check",
     "install:local": "node bin/cli.js install",
     "doctor": "node bin/cli.js doctor",
-    "prepublishOnly": "npm run sync:check && npm test"
+    "prepublishOnly": "bun run sync:check && bun run test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
