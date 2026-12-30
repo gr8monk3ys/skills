@@ -1,76 +1,32 @@
 # Lorenzo's Claude Code Plugin
 
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org)
-
-**Stack-focused Claude Code plugin for Next.js + React + Supabase.**
-
-Slash commands that scaffold Next.js, React, and Supabase code, skills that hold that code to one set of conventions, and a routing hook that picks the skill from your prompt. Composes with [superpowers](https://github.com/obra/superpowers): that plugin owns the process, this one owns the stack.
+A Claude Code plugin for Next.js, React and Supabase: commands that write the file, skills that keep every file to the same conventions, and a hook that will not let a session call itself done while the tests fail.
 
 <!-- AUTOGEN:counts -->
 **17 commands** · **6 agents** · **25 skills** · **4 hooks** · **2 monitors**
 <!-- /AUTOGEN:counts -->
 
----
+![Terminal: the Stop hook answers "scripts/verify failed in /tmp/shop, try 1 of 3. Fix the cause, don't skip or weaken checks, then finish", followed by the failing test's own output](docs/assets/verify-gate.png)
+
+That is the verify gate. Put an executable `scripts/verify` in your repo. If a session changed the repo, the script runs when Claude tries to finish, and a failure goes back to Claude with its output. After three failed tries in one turn the session is halted with `VERIFY FAILED`.
 
 ## Install
 
-> **Pick one.** Installing by more than one route leaves you with every skill twice.
-
-<details>
-<summary><strong>Claude Code plugin</strong> — the fastest way in</summary>
-
-From inside a session:
+Inside a Claude Code session:
 
 ```text
 /plugin marketplace add gr8monk3ys/skills
 /plugin install lorenzos-claude-code
 ```
 
-The two names differ on purpose. `gr8monk3ys/skills` is the repository; `lorenzos-claude-code` is the plugin that lives inside it. Neither is a typo for the other, and neither works in the other's place.
+`gr8monk3ys/skills` is the repository. `lorenzos-claude-code` is the plugin inside it. Needs Claude Code 2.0.13 or newer and Node.js 18 or newer. `claude plugin details` puts its standing cost at about 2,100 tokens a session.
 
-Installing this way subscribes you to the marketplace rather than copying files out of it, so later releases are an update away instead of a re-install.
-
-Working from a local clone instead? The trailing `./` is load-bearing — a bare `.` is rejected:
-
-```bash
-claude plugin marketplace add ./
-```
-
-</details>
+Pick one route. Installing by two gives you every skill twice.
 
 <details>
-<summary><strong>Any agent, via the skills installer</strong></summary>
+<summary>Per repository, so every clone and cloud session loads it</summary>
 
-```bash
-npx skills@latest add gr8monk3ys/skills
-```
-
-Two honest caveats. This is third-party tooling, and we have not run this route end to end against this repo — if it misbehaves, the bug is as likely to be ours as theirs, so please open an issue. And it copies skill files into your project as ordinary files you own and edit, which means you are forking rather than subscribing: later releases arrive only when you go and get them.
-
-</details>
-
-<details>
-<summary><strong>npm</strong> — the <code>lcc</code> CLI</summary>
-
-```bash
-npm install -g github:gr8monk3ys/skills
-lcc install
-lcc doctor
-```
-
-`lcc install` copies the commands, agents, skills, and hooks into `~/.claude/`; `lcc doctor` checks that every piece landed.
-
-Installing from GitHub rather than the registry is deliberate: `@gr8monk3ys/claude-code-plugin` is not published yet, so `npm install -g @gr8monk3ys/claude-code-plugin` returns a 404. The GitHub form installs the same package and the same `lcc` binary.
-
-</details>
-
-<details>
-<summary><strong>Per repository</strong>, so every clone and cloud session loads it</summary>
-
-The marketplace also lists five upstream plugins, each pinned to a commit: `mattpocock-skills` ([mattpocock/skills](https://github.com/mattpocock/skills)), `impeccable` ([pbakaus/impeccable](https://github.com/pbakaus/impeccable)), `ponytail` ([DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)), `founder-skill` ([Jakeschincariol/founder-skill](https://github.com/Jakeschincariol/founder-skill)) and `i-have-adhd` ([ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd)). The last two are enabled at user scope (the cloud setup script and `claude-sync` in dotfiles), not per repository. To bump one, change its `sha` here; every repo picks it up on its next session.
-
-In a repository's `.claude/settings.json`:
+In the repository's `.claude/settings.json`:
 
 ```json
 {
@@ -86,52 +42,70 @@ In a repository's `.claude/settings.json`:
 }
 ```
 
-**Verify gate.** In any repo with a `scripts/verify`, the `verify-before-stop` hook runs it before a session can finish, if the session changed that repo. A failure sends the output back to Claude to fix; after three failed tries in one turn the session is halted with a `VERIFY FAILED` stop reason. `CLAUDE_SKIP_VERIFY=1` turns the gate off for one session.
-
-`scripts/verify` is code, so the gate runs it only in trusted places: the project repo (where the session started, from `CLAUDE_PROJECT_DIR`; a later `cd` does not change it), git worktrees of that repo, and repos at or under a directory listed in `CLAUDE_VERIFY_TRUSTED_ROOTS` (absolute paths joined with `:`; `;` on Windows). A job runner that works in its own clone directory sets it to that directory, for example `CLAUDE_VERIFY_TRUSTED_ROOTS="$HOME/code/_work"`. A changed repo anywhere else is not run and is reported as `NOT VERIFIED`.
-
-A caller can tell how a session ended from `<state dir>/<session_id>/failed.json`. The file exists exactly when the last stop was not a clean pass, and lists the repos whose verify failed (with the path of a log file) and the repos that changed but were not verified. The state dir is `CLAUDE_VERIFY_GATE_DIR` if set, otherwise `claude-verify-gate` under `$XDG_RUNTIME_DIR`, `$XDG_STATE_HOME` or `~/.local/state`. It has to be a real directory that you own with mode 0700; the gate refuses anything else. Set `CLAUDE_VERIFY_GATE_DIR` in a runner so the location does not depend on the login environment.
+The same marketplace lists five upstream plugins, each pinned to a commit: [mattpocock-skills](https://github.com/mattpocock/skills), [impeccable](https://github.com/pbakaus/impeccable), [ponytail](https://github.com/DietrichGebert/ponytail), [founder-skill](https://github.com/Jakeschincariol/founder-skill) and [i-have-adhd](https://github.com/ayghri/i-have-adhd). I enable the last two for my user, not per repository. To bump one, change its `sha` in `.claude-plugin/marketplace.json`; every repo picks it up on its next session.
 
 </details>
 
----
+<details>
+<summary>From a local clone</summary>
 
-## Why these exist
+```bash
+claude plugin marketplace add ./
+claude plugin install lorenzos-claude-code@lorenzos-claude-code
+```
 
-Three failure modes worth naming, and what in here answers each.
+The trailing `./` matters. A bare `.` is rejected.
 
-### You know what to build, and hand-scaffolding it is the slow part
+</details>
 
-You have decided on the component, the route, the table policy. What stands between you and it is twenty minutes of boilerplate that comes out slightly different every time — a different error shape here, validation skipped there, and a codebase that reads like four people wrote it.
+<details>
+<summary>With the <code>lcc</code> CLI</summary>
 
-The `-new` commands take that pass off you: `/component-new`, `/hook-new` and `/page-new` for the React side, `/api-new`, `/action-new` and `/edge-function-new` for endpoints, `/rls-new` and `/types-gen` for Supabase, `/test-new` for the tests. Behind them sit three skills the agent reaches for on its own when your prompt or your file paths say it should — [api-development](docs/engineering/api-development.md), [frontend-development](docs/engineering/frontend-development.md), and [database-operations](docs/engineering/database-operations.md). The commands write the file; the skills are the conventions the file follows.
+```bash
+npm install -g github:gr8monk3ys/skills
+lcc install
+lcc doctor
+```
 
-### The code works on your machine and nowhere else
+The package is not on the npm registry, so install it from GitHub. `lcc install` copies the commands, agents, skills and hook files into `~/.claude/`, after backing up any that are there.
 
-The demo went fine. CI is red, and now you are reading a log to find out which of six things broke.
+Two limits. It copies the hook scripts but does not register them in your settings, so the verify gate runs only when you install as a plugin. And `lcc uninstall` removes the whole `commands`, `agents`, `skills` and `hooks` folders from `~/.claude/`, your own files in them included.
 
-`/verify` runs the whole gauntlet in one go — build, types, lint, tests, security, and a read of your own diff — so the answer arrives before the push instead of after it. `/review` is the gate you run before calling something done. When CI does go red anyway, `/babysit` watches the PR and fixes failures as they land, `/fixissue` takes a GitHub issue from fetch to merged branch, and `/automerge` validates, merges, and cleans up behind itself. [background-automation](docs/engineering/background-automation.md) is the skill underneath that work — it is what the agent reaches for when something needs watching on a loop rather than doing once.
+</details>
 
-### A step needs a human, and explaining it again every time is the cost
+<details>
+<summary>Any agent, with the skills installer</summary>
 
-Some steps an agent simply cannot take. Minting a key, clicking through a dashboard behind your login, flipping a switch only your account owns. The usual outcome is a numbered list pasted into the chat that you follow by hand, get four steps into, and lose to a scrolled-away terminal.
+```bash
+npx skills@latest add gr8monk3ys/skills
+```
 
-[wizard](docs/engineering/wizard.md) writes a bash script instead. It opens each URL in turn, says what to click, reads secrets with hidden entry, writes them into `.env` and your CI secrets, and tells you at the end what it could not do and you must finish yourself. Ctrl-C and re-run picks up where you left off. The procedure stops living in someone's head, and stops being re-explained.
+This is third-party tooling and I have not run it end to end against this repo. It copies skill files into your project, so you own and edit them, and later releases arrive only when you fetch them.
 
----
+</details>
 
-## Pairs with superpowers
+## What you type
 
-This plugin focuses on **stack-specific scaffolding**. Process discipline — brainstorming, writing plans, executing them, debugging, verifying — lives in [superpowers](https://github.com/obra/superpowers). The two compose:
+| When | Type |
+| --- | --- |
+| A new React piece | `/component-new` `/hook-new` `/page-new` |
+| A new endpoint | `/api-new` `/action-new` `/edge-function-new` |
+| Supabase | `/rls-new` `/types-gen` |
+| Before you push | `/verify` `/review` `/test-new` |
+| A red pull request | `/babysit` |
+| An issue, start to finish | `/fixissue` |
+| You cannot remember which | `/ask-lorenzo` |
 
-- **superpowers** handles *how* to work.
-- **lorenzos-claude-code** handles *what* to build: concrete Next.js, React, and Supabase scaffolds.
+The skills behind them load on their own when the task fits. Three worth knowing by name:
 
-Skills of ours that would have duplicated a superpowers one are deliberately kept unshipped, so routing never has two right answers.
+- [codify](docs/engineering/codify.md) turns a correction into a lint rule, a type or a test, so you make it once.
+- [prove-it](docs/engineering/prove-it.md) asks for a failing test first and a look at the running change, with screenshots for anything on screen.
+- [wizard](docs/engineering/wizard.md) writes a bash script for the steps only a human can do. It opens each page, says what to click, reads secrets with hidden entry, and picks up where you left off.
 
----
+## Everything in it
 
-## Commands
+<details>
+<summary>Commands</summary>
 
 <!-- AUTOGEN:commands -->
 | Name | Description |
@@ -155,20 +129,10 @@ Skills of ours that would have duplicated a superpowers one are deliberately kep
 | `/verify` | Run comprehensive 6-phase verification loop (build, types, lint, tests, security, diff) |
 <!-- /AUTOGEN:commands -->
 
-## Agents
+</details>
 
-<!-- AUTOGEN:agents -->
-| Name | Description |
-| --- | --- |
-| `backend-architect` | Design reliable backend systems with focus on data integrity, security, and fault tolerance |
-| `build-error-resolver` | Use when fixing TypeScript errors, build failures, compilation issues, type mismatches, or "tsc --noEmit" errors. Activates on build failures, type errors, or compilation problems requiring quick minimal fixes. |
-| `code-reviewer` | Use this agent when reviewing code for quality, performing PR reviews, or analyzing code for security vulnerabilities, performance issues, or style problems. Activates on code review requests or quality assessments. |
-| `devops-engineer` | Design CI/CD pipelines, infrastructure as code, and deployment strategies for reliable software delivery |
-| `frontend-architect` | Create accessible, performant user interfaces with focus on user experience and modern frameworks |
-| `test-strategist` | Use this agent when planning test strategies, analyzing test coverage, or designing comprehensive testing approaches. Activates on test planning, coverage analysis, or when asking about what to test. |
-<!-- /AUTOGEN:agents -->
-
-## Skills
+<details>
+<summary>Skills</summary>
 
 <!-- AUTOGEN:skills -->
 | Name | Description |
@@ -200,21 +164,28 @@ Skills of ours that would have duplicated a superpowers one are deliberately kep
 | `writing-for-agents` | Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md. |
 <!-- /AUTOGEN:skills -->
 
-Each skill has a page written for the human deciding whether to reach for it. They split on one axis: who can invoke them.
+Every skill has a page written for the person deciding whether to use it, in [docs/engineering](docs/engineering) and [docs/productivity](docs/productivity). Twelve run only when you type them: `ask-lorenzo`, `brutal`, `do-it-all`, `full-review`, `handoff`, `lscat-style`, `my-steps`, `pick-up`, `to-questionnaire`, `until-done`, `wait-what` and `what-else`. Claude reaches for the other thirteen itself.
 
-**User-invoked.** Nothing will surface these for you, so you type them.
+</details>
 
-- [ask-lorenzo](docs/engineering/ask-lorenzo.md) — names the one command or skill that fits what you're trying to do, and hands off.
-- [handoff](docs/productivity/handoff.md) — compacts a session into a document the next agent can start from.
-- [to-questionnaire](docs/productivity/to-questionnaire.md) — turns a decision you can't make alone into a document for the person who can.
-- [wait-what](docs/productivity/wait-what.md) — for the moment a message doesn't land: it gets re-pitched with the context you were missing.
+<details>
+<summary>Agents</summary>
 
-**Model-invoked.** You can type these too, but the agent reaches for them on its own when the task fits.
+<!-- AUTOGEN:agents -->
+| Name | Description |
+| --- | --- |
+| `backend-architect` | Design reliable backend systems with focus on data integrity, security, and fault tolerance |
+| `build-error-resolver` | Use when fixing TypeScript errors, build failures, compilation issues, type mismatches, or "tsc --noEmit" errors. Activates on build failures, type errors, or compilation problems requiring quick minimal fixes. |
+| `code-reviewer` | Use this agent when reviewing code for quality, performing PR reviews, or analyzing code for security vulnerabilities, performance issues, or style problems. Activates on code review requests or quality assessments. |
+| `devops-engineer` | Design CI/CD pipelines, infrastructure as code, and deployment strategies for reliable software delivery |
+| `frontend-architect` | Create accessible, performant user interfaces with focus on user experience and modern frameworks |
+| `test-strategist` | Use this agent when planning test strategies, analyzing test coverage, or designing comprehensive testing approaches. Activates on test planning, coverage analysis, or when asking about what to test. |
+<!-- /AUTOGEN:agents -->
 
-- Four cover the stack code itself: [api-development](docs/engineering/api-development.md), [frontend-development](docs/engineering/frontend-development.md), [database-operations](docs/engineering/database-operations.md), and [background-automation](docs/engineering/background-automation.md).
-- Seven cover the work around the code: [wizard](docs/engineering/wizard.md) for steps only a human can take, [codify](docs/engineering/codify.md) to turn a correction into a check that fails the build, [resolving-merge-conflicts](docs/engineering/resolving-merge-conflicts.md) mid-merge, [prototype](docs/engineering/prototype.md) to answer a design question with throwaway code, [research](docs/engineering/research.md) to investigate against primary sources, [domain-modeling](docs/engineering/domain-modeling.md) to sharpen the project's vocabulary, and [writing-for-agents](docs/productivity/writing-for-agents.md) for when the thing you're writing is itself read by an agent.
+</details>
 
-## Hooks
+<details>
+<summary>Hooks</summary>
 
 <!-- AUTOGEN:hooks -->
 | Name | Description |
@@ -225,18 +196,26 @@ Each skill has a page written for the human deciding whether to reach for it. Th
 | `verify-before-stop` |  |
 <!-- /AUTOGEN:hooks -->
 
-## Monitors
+- `auto-format` runs prettier or eslint on the files Claude edits.
+- `block-sensitive-files` refuses to read, search or edit `.env` files, keys and credentials. Examples and templates stay open. It does not cover shell commands such as `cat .env`.
+- `standards` adds four short working rules to the start of every session. `CLAUDE_SKIP_STANDARDS=1` turns it off. They are my rules and name my own repos.
+- `verify-before-stop` is the gate above. `CLAUDE_SKIP_VERIFY=1` turns it off for one session.
 
-Background watchers (`.claude/monitors/monitors.json`) stream long-running command output into the session as notifications — surfacing type and runtime errors before they reach CI. They are example defaults; adjust the commands and log paths to match your project.
+</details>
 
-<!-- AUTOGEN:monitors -->
-| Name | Description |
-| --- | --- |
-| `next-dev` | Surfaces Next.js dev-server runtime errors and failed compilations |
-| `typecheck-watch` | Streams TypeScript type errors as you edit, before they reach CI |
-<!-- /AUTOGEN:monitors -->
+<details>
+<summary>Verify gate: what it runs, and where it records a failure</summary>
 
-## MCP Servers
+`scripts/verify` is code, so the gate runs it only in trusted places: the project repo (where the session started, from `CLAUDE_PROJECT_DIR`; a later `cd` does not change it), git worktrees of that repo, and repos at or under a directory listed in `CLAUDE_VERIFY_TRUSTED_ROOTS` (absolute paths joined with `:`; `;` on Windows). A job runner that works in its own clone directory sets it to that directory, for example `CLAUDE_VERIFY_TRUSTED_ROOTS="$HOME/code/_work"`. A changed repo anywhere else is not run and is reported as `NOT VERIFIED`.
+
+A caller can tell how a session ended from `<state dir>/<session_id>/failed.json`. The file exists exactly when the last stop was not a clean pass, and lists the repos whose verify failed (with the path of a log file) and the repos that changed but were not verified. The state dir is `CLAUDE_VERIFY_GATE_DIR` if set, otherwise `claude-verify-gate` under `$XDG_RUNTIME_DIR`, `$XDG_STATE_HOME` or `~/.local/state`. It has to be a real directory that you own with mode 0700; the gate refuses anything else. Set `CLAUDE_VERIFY_GATE_DIR` in a runner so the location does not depend on the login environment.
+
+</details>
+
+<details>
+<summary>MCP servers and monitors</summary>
+
+The plugin starts four MCP servers:
 
 | Server | Purpose |
 | --- | --- |
@@ -245,17 +224,33 @@ Background watchers (`.claude/monitors/monitors.json`) stream long-running comma
 | `playwright` | Browser automation |
 | `github` | PRs, issues, repository operations |
 
----
+The monitors are examples in `.claude/monitors/monitors.json`. Installing the plugin does not start them; copy one and adjust its command and log path.
 
-## Requirements
+<!-- AUTOGEN:monitors -->
+| Name | Description |
+| --- | --- |
+| `next-dev` | Surfaces Next.js dev-server runtime errors and failed compilations |
+| `typecheck-watch` | Streams TypeScript type errors as you edit, before they reach CI |
+<!-- /AUTOGEN:monitors -->
 
-- Claude Code 2.0.13+
-- Node.js 18+
+</details>
+
+## Works with superpowers
+
+[superpowers](https://github.com/obra/superpowers) decides how to work: brainstorming, plans, debugging. This plugin decides what a Next.js route or a Supabase policy looks like. Skills here that repeated one of theirs are kept in [skills/misc](skills/misc) and not shipped, so there is one answer to reach for.
+
+## Development
+
+Commands, agents and skills are plain Markdown files. The tables above, the counts and `plugin.json` are generated from them.
+
+```bash
+bun install
+bun run sync     # regenerate plugin.json and the tables
+bun run check    # suppression ratchet, eslint, drift check, tests
+```
+
+[AGENTS.md](AGENTS.md) has the layout, [ROADMAP.md](ROADMAP.md) what is next.
 
 ## License
 
-GPL-3.0 — see [LICENSE](LICENSE).
-
-## Contributing
-
-See [ROADMAP.md](ROADMAP.md) for upcoming work.
+GPL-3.0, see [LICENSE](LICENSE). Skills adapted from [mattpocock/skills](https://github.com/mattpocock/skills) are [MIT](LICENSES/mattpocock-skills-MIT.txt).
